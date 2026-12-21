@@ -1,0 +1,7 @@
+# source files, downloaded separately (see README)
+*.sqlite
+*.sqlite.xz
+*.turb
+*.cable
+__pycache__/
+*.pyc

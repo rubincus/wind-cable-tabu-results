@@ -1,0 +1,552 @@
+"""Checks every network of this repository against the published coordinates (Python 3.8 or later, standard library only).
+
+usage: python scripts/verify_solutions.py FOLDER [--workers N]
+
+FOLDER holds the source files listed in data/sources.csv, in any subfolder; the .sqlite.xz archives can stay compressed.
+Checks that need a missing file are skipped and reported. For every network, the script
+1. follows the cables from every turbine to a substation and checks that there is no cycle, that no circuit has more
+   turbines than the capacity and that the number of circuits is within the limit;
+2. recomputes the length (or the cost, with three cable types) from the coordinates;
+3. checks that no two cables cross, neither between vertices nor at a vertex or along a stretch that they share;
+4. checks that no cable leaves the site border or enters an exclusion zone. As in RouteSets, the border is extended to the
+   substations that lie outside it. In one farm (He Dreiht) RouteSets offers links that leave the border, and its published
+   networks use them: such links are accepted only if a published network of the same layout uses them;
+5. recomputes the length of the published network used as reference, and checks that RouteSets holds no shorter one;
+6. checks that the tables in data/ agree with the networks and with the values of the runs.
+It exits with status 1 if any check fails.
+"""
+import argparse
+import ast
+import bisect
+import collections
+import csv
+import hashlib
+import json
+import lzma
+import math
+import os
+import sqlite3
+import struct
+import sys
+import tempfile
+from concurrent.futures import ProcessPoolExecutor
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROUTESETS = "optiwindnet-routesets-r26.10-v4.sqlite"
+COMPARISON = "MILP_model_comparison.v4.sqlite"
+PAPERDB = "paperdb.v4.sqlite"
+SAME = 1e-4  # percent; a network is shorter or longer than the reference beyond this difference
+CABLES = [(5, 430.0), (7, 480.0), (12, 610.0)]  # turbines carried and price per metre, farms derived from RouteSets
+
+
+# ---------------------------------------------------------------------------------------------- reading
+def read_points(blob):
+    """points of an array of shape (n, 2) stored in the NumPy file format"""
+    if blob[6] == 1:
+        size, start = struct.unpack("<H", blob[8:10])[0], 10
+    else:
+        size, start = struct.unpack("<I", blob[8:12])[0], 12
+    head = ast.literal_eval(blob[start:start + size].decode("latin1"))
+    if head["descr"] != "<f8" or head["fortran_order"] or head["shape"][1] != 2:
+        raise ValueError("unexpected array format")
+    n = head["shape"][0]
+    v = struct.unpack("<%dd" % (2 * n), blob[start + size:start + size + 16 * n])
+    return list(zip(v[::2], v[1::2]))
+
+
+class Layout:
+    """turbines 0..T-1, border vertices T..T+B-1 and substations -R..-1 (the last R points)"""
+
+    def __init__(self, row):
+        self.name, self.T, self.R, self.B, blob, groups, vertices = row
+        self.points = read_points(blob)
+        groups, vertices, zones, i = json.loads(groups), json.loads(vertices), [], 0
+        for size in groups:
+            zones.append([self.points[v] for v in vertices[i:i + size]])
+            i += size
+        self.border, self.zones = (zones[0] if zones else []), zones[1:]
+        xs, ys = zip(*self.points)
+        self.width = max(max(xs) - min(xs), max(ys) - min(ys))
+        self.allowed = [self.border] + annexes(self) if len(self.border) > 2 else []
+
+
+class Source:
+    """one of the published databases"""
+
+    def __init__(self, path):
+        self.con = sqlite3.connect("file:%s?mode=ro" % path.replace("\\", "/").replace("?", "%3f"), uri=True)
+        self.layouts = {}
+
+    def layout(self, digest):
+        if digest not in self.layouts:
+            self.layouts[digest] = Layout(self.con.execute(
+                "select name, T, R, B, VertexC, constraint_groups, constraint_vertices from nodeset where digest=?",
+                (bytes.fromhex(digest),)).fetchone())
+        return self.layouts[digest]
+
+    def published(self, digest, capacity):
+        """(id, stored length) of the published networks of an instance"""
+        return self.con.execute("select id, length from routeset where nodes_id=? and capacity=?",
+                                (bytes.fromhex(digest), capacity)).fetchall()
+
+    def network(self, routeset):
+        edges, clones = self.con.execute("select edges, clone2prime from routeset where id=?", (routeset,)).fetchone()
+        return json.loads(edges), json.loads(clones or "[]")
+
+
+# ---------------------------------------------------------------------------------------------- networks
+class Network:
+    """edges[i] is the node that follows node i on its way to a substation. Nodes 0..T-1 are the turbines; the others are
+    the bends of the cables, numbered from T+B, and clones[j] is the vertex at which bend T+B+j stands."""
+
+    def __init__(self, layout, edges, clones):
+        first = layout.T + layout.B
+        self.layout, self.first = layout, first
+        self.next = {i if i < layout.T else i + layout.B: j for i, j in enumerate(edges)}
+        if len(edges) != layout.T + len(clones):
+            raise ValueError("wrong number of links")
+        if any(j not in self.next and not -layout.R <= j < 0 for j in edges):
+            raise ValueError("a cable leads to an unknown node")
+        self.vertex = {n: n for n in self.next if n < layout.T}
+        self.vertex.update({first + j: v for j, v in enumerate(clones)})
+        self.vertex.update({r: len(layout.points) + r for r in range(-layout.R, 0)})
+        self.xy = {n: layout.points[v] for n, v in self.vertex.items()}
+
+    def loads(self):
+        """turbines whose output passes through the cable that leaves each node"""
+        load = dict.fromkeys(self.next, 0)
+        for t in range(self.layout.T):
+            n, steps = t, 0
+            while n >= 0:
+                load[n] += 1
+                n, steps = self.next[n], steps + 1
+                if steps > len(self.next):
+                    raise ValueError("cycle")
+        entries = collections.Counter(self.next.values())
+        if any(entries[n] != 1 for n in self.next if n >= self.first):
+            raise ValueError("a bend does not have exactly one cable on each side")
+        return load
+
+    def length(self):
+        return math.fsum(math.dist(self.xy[u], self.xy[v]) for u, v in self.next.items())
+
+    def circuits(self):
+        return sum(v < 0 for v in self.next.values())
+
+
+def cross(p, q, r):
+    return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+
+def crossings(net):
+    """(crossings between vertices, crossings at shared vertices or stretches, cables that pass over a vertex)"""
+    tol = 1e-9 * net.layout.width
+    xy, nxt = dict(net.xy), dict(net.next)
+    # a cable that passes exactly over a used vertex gets a bend there, so that the rule for shared vertices applies
+    used = sorted({xy[n] for n in xy})
+    xs, over, new = [p[0] for p in used], 0, max(xy) + 1
+    for u, v in list(nxt.items()):
+        p, q = xy[u], xy[v]
+        d = math.dist(p, q)
+        inside = []
+        lo, hi = sorted((p[1], q[1]))
+        for r in used[bisect.bisect_left(xs, min(p[0], q[0]) - tol):bisect.bisect_right(xs, max(p[0], q[0]) + tol)]:
+            if d and lo - tol <= r[1] <= hi + tol and r != p and r != q and abs(cross(p, q, r)) <= tol * d:
+                t = ((r[0] - p[0]) * (q[0] - p[0]) + (r[1] - p[1]) * (q[1] - p[1])) / d ** 2
+                if 0 < t < 1:
+                    inside.append((t, r))
+        for _, r in sorted(inside):
+            xy[new], nxt[u], nxt[new] = r, new, v
+            u, new, over = new, new + 1, over + 1
+    # strict crossings, by a sweep in x
+    seg = []
+    for u, v in nxt.items():
+        p, q = xy[u], xy[v]
+        seg.append((min(p[0], q[0]), max(p[0], q[0]), min(p[1], q[1]), max(p[1], q[1]), p, q, tol * math.dist(p, q)))
+    seg.sort(key=lambda s: s[0])
+    strict = 0
+    for i, (_, x1, y0, y1, p, q, e) in enumerate(seg):
+        for j in range(i + 1, len(seg)):
+            a0, _, b0, b1, r, s, f = seg[j]
+            if a0 > x1:
+                break
+            if b0 > y1 or b1 < y0 or p == r or p == s or q == r or q == s:
+                continue
+            a, b = cross(p, q, r), cross(p, q, s)
+            if (a > e and b < -e) or (a < -e and b > e):
+                a, b = cross(r, s, p), cross(r, s, q)
+                strict += (a > f and b < -f) or (a < -f and b > f)
+    # shared vertices: the other cables at a bend must all leave on the same side of the cable that bends there; along a
+    # shared stretch, the side must be the same at both ends
+    near, at = collections.defaultdict(list), collections.defaultdict(list)
+    for u, v in nxt.items():
+        near[u].append(v)
+        near[v].append(u)
+    before = {v: u for u, v in nxt.items()}
+    for n, p in xy.items():
+        at[p].append(n)
+    parent, sides = {}, collections.defaultdict(set)
+
+    def find(k):
+        while parent.setdefault(k, k) != k:
+            k = parent[k]
+        return k
+
+    for c in nxt:
+        if c < net.first or len(at[xy[c]]) < 2:
+            continue
+        p, a, b = xy[c], before[c], nxt[c]
+        angle = math.atan2(xy[b][1] - p[1], xy[b][0] - p[0])
+        left = (math.atan2(xy[a][1] - p[1], xy[a][0] - p[0]) - angle) % (2 * math.pi)
+        for n in at[p]:
+            if n == c:
+                continue
+            for m in near[n]:
+                w = a if xy[m] == xy[a] else b if xy[m] == xy[b] else None
+                if w is None:
+                    z = (math.atan2(xy[m][1] - p[1], xy[m][0] - p[0]) - angle) % (2 * math.pi)
+                    sides[(c, n)].add(z < left)
+                elif w >= net.first:
+                    parent[find((c, n))] = find((w, m))
+    joined = collections.defaultdict(set)
+    for k, s in sides.items():
+        joined[find(k)] |= s
+    return strict, sum(len(s) == 2 for s in joined.values()), over
+
+
+def near_line(p, zone, tol):
+    """whether p is closer than tol to the outline of a zone"""
+    for a, b in zip(zone, zone[1:] + zone[:1]):
+        d2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2
+        t = 0 if d2 == 0 else max(0, min(1, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / d2))
+        if math.dist(p, (a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]))) <= tol:
+            return True
+    return False
+
+
+def within(p, zone):
+    inside = False
+    for a, b in zip(zone, zone[1:] + zone[:1]):
+        if (a[1] > p[1]) != (b[1] > p[1]) and p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]:
+            inside = not inside
+    return inside
+
+
+def hull(points):
+    """convex hull, counterclockwise"""
+    points, half = sorted(set(points)), []
+    for seq in (points, points[::-1]):
+        h = []
+        for p in seq:
+            while len(h) > 1 and cross(h[-2], h[-1], p) <= 0:
+                h.pop()
+            h.append(p)
+        half.append(h[:-1])
+    return half[0] + half[1]
+
+
+def annexes(layout):
+    """areas that extend the border to the substations outside it, with the rule of RouteSets: the pockets between the border
+    and the convex hull of the border and those substations, if they hold one of them"""
+    ring, tol = list(layout.border), 1e-6 * layout.width
+    outer = [p for p in layout.points[-layout.R:] if not within(p, ring) and not near_line(p, ring, tol)]
+    if not outer:
+        return []
+    if sum(a[0] * b[1] - a[1] * b[0] for a, b in zip(ring, ring[1:] + ring[:1])) < 0:
+        ring.reverse()
+    place, h, areas = {p: i for i, p in enumerate(ring)}, hull(ring + outer), []
+    start = next(i for i, p in enumerate(h) if p in place)
+    a, between = h[start], []
+    for p in h[start + 1:] + h[:start + 1]:
+        if p not in place:
+            between.append(p)
+            continue
+        i, j = place[a], place[p]
+        chain = ring[i:j + 1] if i < j else ring[i:] + ring[:j + 1]
+        pocket = chain + between[::-1]
+        if len(pocket) > 2 and (between or any(within(s, pocket) for s in outer)):
+            areas.append(pocket)
+        a, between = p, []
+    return areas
+
+
+def pieces(p, q, zones, tol):
+    """(midpoint, length) of the pieces into which the outlines of the zones cut the segment p-q"""
+    d, cuts = math.dist(p, q), [0.0, 1.0]
+    for a, b in (side for zone in zones for side in zip(zone, zone[1:] + zone[:1])):
+        den = (q[0] - p[0]) * (b[1] - a[1]) - (q[1] - p[1]) * (b[0] - a[0])
+        if den:
+            t = ((a[0] - p[0]) * (b[1] - a[1]) - (a[1] - p[1]) * (b[0] - a[0])) / den
+            u = ((a[0] - p[0]) * (q[1] - p[1]) - (a[1] - p[1]) * (q[0] - p[0])) / den
+            if 0 < t < 1 and -1e-9 <= u <= 1 + 1e-9:
+                cuts.append(t)
+        if d and abs(cross(p, q, a)) <= tol * d:
+            t = ((a[0] - p[0]) * (q[0] - p[0]) + (a[1] - p[1]) * (q[1] - p[1])) / d ** 2
+            if 0 < t < 1:
+                cuts.append(t)
+    cuts.sort()
+    return [((p[0] + (s + t) / 2 * (q[0] - p[0]), p[1] + (s + t) / 2 * (q[1] - p[1])), (t - s) * d)
+            for s, t in zip(cuts, cuts[1:]) if (t - s) * d > tol]
+
+
+def out_of_bounds(net):
+    """{pair of vertices: length outside the border}, length inside the exclusion zones"""
+    lay, tol, out, inner = net.layout, 1e-6 * net.layout.width, {}, 0.0
+    for u, v in net.next.items():
+        p, q = net.xy[u], net.xy[v]
+        x = sum(d for m, d in pieces(p, q, lay.allowed, tol)
+                if lay.allowed and not any(within(m, z) or near_line(m, z, tol) for z in lay.allowed))
+        if x:
+            out[tuple(sorted((net.vertex[u], net.vertex[v])))] = x
+        for zone in lay.zones:
+            inner += sum(d for m, d in pieces(p, q, [zone], tol) if within(m, zone) and not near_line(m, zone, tol))
+    return out, inner
+
+
+# ---------------------------------------------------------------------------------------------- checks
+SRC = {}
+
+
+def start(paths):
+    SRC.update({k: Source(p) for k, p in paths.items()})
+
+
+def check_network(job):
+    """errors and figures of one network of RouteSets or of the collection-system set"""
+    key, rec, limit = job
+    src, err = SRC[key], []
+    try:
+        lay = src.layout(rec["layout"])
+        net = Network(lay, rec["edges"], rec["clone2prime"])
+        if max(net.loads().values()) > rec["capacity"]:
+            err.append("a circuit exceeds the capacity")
+        if net.circuits() > limit:
+            err.append("too many circuits")
+        if abs(net.length() / rec["length"] - 1) > 1e-9:
+            err.append("the length differs from the stated one")
+        strict, shared, over = crossings(net)
+        if strict or shared:
+            err.append("%d crossings" % (strict + shared))
+        out, inner = out_of_bounds(net)
+        if inner:
+            err.append("a cable enters an exclusion zone")
+        if out:
+            allowed = set()
+            for (i,) in src.con.execute("select id from routeset where nodes_id=?", (bytes.fromhex(rec["layout"]),)):
+                e, c = src.network(i)
+                pub = Network(lay, e, c)
+                allowed |= {tuple(sorted((pub.vertex[u], pub.vertex[v]))) for u, v in pub.next.items()}
+            if not set(out) <= allowed:
+                err.append("a cable leaves the border")
+        return rec["instance"], err, dict(circuits=net.circuits(), over=over, bends=len(rec["clone2prime"]), farm=lay.name,
+                                          outside=max(out.values()) if out else 0.0, extended=len(lay.allowed) > 1)
+    except (ValueError, KeyError, IndexError, TypeError) as e:
+        return rec["instance"], ["%s: %s" % (type(e).__name__, e)], {}
+
+
+def check_reference(job):
+    """errors of the published network used as reference of one instance"""
+    key, digest, capacity, routeset, value, name = job
+    src, err = SRC[key], []
+    try:
+        lay = src.layout(digest)
+        e, c = src.network(routeset)
+        length = Network(lay, e, c).length()
+        if abs(length / value - 1) > 1e-6:
+            err.append("reference %s: length %.6f, stated %.6f" % (routeset, length, value))
+        rows = dict(src.published(digest, capacity))
+        if routeset not in rows:
+            err.append("reference %s belongs to another instance" % routeset)
+        if key == "RouteSets" and min(rows.values()) < value * (1 - 1e-9):
+            err.append("RouteSets holds a shorter network")
+        return name, err, abs(length / value - 1)
+    except (ValueError, KeyError, IndexError, TypeError) as e:
+        return name, ["reference: %s" % e], 0.0
+
+
+class Free:
+    """layout given by coordinates only, with one substation at the end of the list"""
+
+    def __init__(self, points):
+        self.points, self.T, self.R, self.B, self.zones, self.allowed = points, len(points) - 1, 1, 0, [], []
+        xs, ys = zip(*points)
+        self.width = max(max(xs) - min(xs), max(ys) - min(ys))
+
+
+def check_cables(job):
+    """errors and cost of one network with three cable types: straight cables, and none may touch another one"""
+    rec, row, folder = job
+    err = []
+    try:
+        if row["source"] == "tr-wfcrp":
+            with open(os.path.join(folder, rec["instance"] + ".turb"), encoding="utf-8") as f:
+                lines = [ln.split() for ln in f if ln.strip()]
+            points = [(float(a[0]), float(a[1])) for a in lines[1:]] + [(float(lines[0][0]), float(lines[0][1]))]
+            limit = -int(float(lines[0][2]))
+            with open(os.path.join(folder, rec["instance"] + ".cable"), encoding="utf-8") as f:
+                cables = sorted((int(a[0]), float(a[1])) for a in (ln.split() for ln in f if ln.strip()))
+        else:  # the substation is the origin and the turbines span 10 km
+            lay = SRC["RouteSets"].layout(row["layout"])
+            t, s = lay.points[:lay.T], lay.points[-1]
+            xs, ys = zip(*t)
+            k = 1e4 / max(max(xs) - min(xs), max(ys) - min(ys))
+            points = [((x - s[0]) * k, (y - s[1]) * k) for x, y in t] + [(0.0, 0.0)]
+            cables, limit = CABLES, math.ceil(len(t) / 12) + 1
+        net = Network(Free(points), rec["edges"], [])
+        load = net.loads()
+        if max(load.values()) > cables[-1][0]:
+            err.append("a circuit exceeds the capacity")
+        if limit != int(row["circuit_limit"]) or net.circuits() > limit:
+            err.append("too many circuits")
+        cost = math.fsum(min(p for c, p in cables if c >= load[u]) * math.dist(net.xy[u], net.xy[v])
+                         for u, v in net.next.items() if load[u] <= cables[-1][0])
+        if abs(cost / rec["cost"] - 1) > 1e-9:
+            err.append("the cost differs from the stated one")
+        strict, shared, over = crossings(net)
+        if strict or shared or over:
+            err.append("cables cross or touch")
+        return rec["instance"], err, dict(circuits=net.circuits())
+    except (ValueError, KeyError, IndexError, TypeError, OSError) as e:
+        return rec["instance"], ["%s: %s" % (type(e).__name__, e)], {}
+
+
+# ---------------------------------------------------------------------------------------------- main program
+def table(name):
+    with open(os.path.join(ROOT, "data", name), encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def networks(name):
+    with open(os.path.join(ROOT, "solutions", name), encoding="utf-8") as f:
+        return [json.loads(ln) for ln in f]
+
+
+def result(change):
+    return "shorter" if change < -SAME else "equal" if change <= SAME else "longer"
+
+
+def same_instance(row, net):
+    return (row["instance"], row["layout"], int(row["capacity"])) == (net["instance"], net["layout"], net["capacity"])
+
+
+def locate(folder, tmp):
+    """checks the SHA-256 of the source files found and returns {name: path}, with the archives extracted"""
+    listed, found, bad = {r["file"]: r for r in table("sources.csv")}, {}, []
+    for base, _, files in os.walk(folder):
+        for f in files:
+            if f in listed and f not in found:
+                h = hashlib.sha256()
+                with open(os.path.join(base, f), "rb") as g:
+                    for block in iter(lambda: g.read(1 << 20), b""):
+                        h.update(block)
+                if h.hexdigest() != listed[f]["sha256"]:
+                    bad.append(f)
+                found[f] = os.path.join(base, f)
+    print("source files found: %d of %d, with a wrong SHA-256: %s" % (len(found), len(listed), bad or "none"))
+    for f in list(found):
+        if f.endswith(".xz") and f[:-3] not in found and f not in bad:
+            found[f[:-3]] = os.path.join(tmp, f[:-3])
+            with lzma.open(found[f]) as a, open(found[f[:-3]], "wb") as b:
+                for block in iter(lambda: a.read(1 << 20), b""):
+                    b.write(block)
+    return found, bad
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Checks the networks of this repository.")
+    ap.add_argument("folder", help="folder with the source files of data/sources.csv")
+    ap.add_argument("--workers", type=int, default=os.cpu_count())
+    a = ap.parse_args()
+    fail, skipped = [], []
+
+    def report(what, rows):
+        bad = [(n, e) for n, err, _ in rows for e in err]
+        fail.extend("%s, %s: %s" % (what, n, e) for n, e in bad)
+        return "%d checked, %d with errors" % (len(rows), len({n for n, _ in bad}))
+
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) if sys.version_info >= (3, 10) else tempfile.TemporaryDirectory() as tmp:
+        found, bad = locate(a.folder, tmp)
+        fail.extend("wrong SHA-256: " + f for f in bad)
+        paths = {k: found[f] for k, f in (("RouteSets", ROUTESETS), ("paperdb", PAPERDB), ("MILP_model_comparison", COMPARISON)) if f in found}
+        with ProcessPoolExecutor(min(a.workers, 61), initializer=start, initargs=(paths,)) as pool:
+            # --- RouteSets
+            rows = table("routesets.csv")
+            nets, more = networks("routesets.jsonl"), networks("routesets_additional_runs.jsonl")
+            by, extra = {r["instance"]: r for r in rows}, {n["instance"]: n for n in more}
+            runs = {r["instance"]: [float(r["run_%d" % s]) for s in range(1, 25) if r["run_%d" % s]] for r in table("routesets_runs.csv")}
+            if "RouteSets" in paths:
+                got = list(pool.map(check_network, [("RouteSets", n, int(by[n["instance"]]["circuit_limit"])) for n in nets + more], chunksize=16))
+                print("RouteSets, networks:", report("RouteSets", got))
+                for n, _, g in got[:len(nets)]:
+                    if g and g["circuits"] != int(by[n]["circuits_5_runs"]):
+                        fail.append("RouteSets, %s: number of circuits" % n)
+                far = {g["farm"]: g["outside"] for _, _, g in got if g and g["outside"]}
+                print("   bends: %d; layouts with a substation outside the border: %d networks; links that leave the border, as in the "
+                      "published ones: %d networks %s" % (sum(g["bends"] for _, _, g in got if g), sum(g["extended"] for _, _, g in got[:len(nets)] if g),
+                                                          sum(bool(g["outside"]) for _, _, g in got[:len(nets)] if g), {k: round(v) for k, v in far.items()} or ""))
+            else:
+                skipped.append(ROUTESETS)
+            jobs = [(r["published_in"], r["layout"], int(r["capacity"]), int(r["published_id"]), float(r["published_length"]), r["instance"]) for r in rows]
+            ready = [j for j in jobs if j[0] in paths]
+            if len(ready) < len(jobs) and "RouteSets" in paths:
+                skipped.append(PAPERDB)
+            ref = list(pool.map(check_reference, ready, chunksize=32))
+            if ref:
+                print("RouteSets, published references:", report("RouteSets", ref) + "; largest relative difference in length %.1e" % max(d for _, _, d in ref))
+            for r, n in zip(rows, nets):
+                i, pub = r["instance"], float(r["published_length"])
+                best = min(n["length"], extra[i]["length"]) if i in extra else n["length"]
+                ok = same_instance(r, n) and float(r["length_5_runs"]) == n["length"] and float(r["length_all_runs"]) == best
+                ok = ok and (i not in extra or same_instance(r, extra[i]))
+                ok = ok and len(runs[i]) == int(r["runs"]) and abs(min(runs[i][:5]) / n["length"] - 1) < 1e-9 and abs(min(runs[i]) / best - 1) < 1e-9
+                for c, v in (("5_runs", n["length"]), ("all_runs", best)):
+                    d = 100 * (v / pub - 1)
+                    ok = ok and result(d) == r["result_" + c] and abs(d - float(r["change_%s_percent" % c])) < 6e-5
+                if not ok:
+                    fail.append("RouteSets, %s: the tables do not agree with the network" % i)
+            for c in ("result_5_runs", "result_all_runs"):
+                k = collections.Counter(r[c] for r in rows)
+                print("   %s: %d shorter than the published network, %d equal, %d longer" % (c, k["shorter"], k["equal"], k["longer"]))
+            # --- collection-system set
+            rows, nets = table("collection_systems.csv"), networks("collection_systems.jsonl")
+            runs = {r["instance"]: [float(r["run_%d" % s]) for s in range(1, 11)] for r in table("collection_systems_runs.csv")}
+            if "MILP_model_comparison" in paths:
+                got = list(pool.map(check_network, [("MILP_model_comparison", n, int(r["circuit_limit"])) for r, n in zip(rows, nets)]))
+                ref = list(pool.map(check_reference, [(r["published_in"], r["layout"], int(r["capacity"]), int(r["published_id"]), float(r["published_length"]), r["instance"]) for r in rows]))
+                print("Collection-system set, networks:", report("Collection systems", got))
+                print("Collection-system set, published references:", report("Collection systems", ref))
+            else:
+                skipped.append(COMPARISON)
+            for r, n in zip(rows, nets):
+                d = 100 * (n["length"] / float(r["published_length"]) - 1)
+                if not same_instance(r, n) or float(r["length_10_runs"]) != n["length"] or result(d) != r["result"] or abs(d - float(r["change_percent"])) > 6e-5 or abs(min(runs[r["instance"]]) / n["length"] - 1) > 1e-9:
+                    fail.append("Collection systems, %s: the tables do not agree with the network" % r["instance"])
+            k = collections.Counter(r["result"] for r in rows)
+            print("   %d shorter than the published network, %d equal, %d longer" % (k["shorter"], k["equal"], k["longer"]))
+            # --- three cable types
+            rows, nets = table("three_cables.csv"), networks("three_cables.jsonl")
+            runs = {r["instance"]: [float(r["run_%d" % s]) for s in range(1, 11) if r["run_%d" % s]] for r in table("three_cables_runs.csv")}
+            jobs = []
+            for r, n in zip(rows, nets):
+                there = r["instance"] + ".turb" in found and r["instance"] + ".cable" in found if r["source"] == "tr-wfcrp" else "RouteSets" in paths
+                if there:
+                    jobs.append((n, r, os.path.dirname(found[r["instance"] + ".turb"]) if r["source"] == "tr-wfcrp" else ""))
+                elif r["source"] == "tr-wfcrp":
+                    skipped.append(r["instance"])
+                low, pub = float(r["lower_bound"] or 0), float(r["published_cost"] or 0)
+                if n["instance"] != r["instance"] or abs(float(r["cost"]) / n["cost"] - 1) > 1e-9 or n["cost"] < low * (1 - 1e-6) or min(runs[r["instance"]]) < n["cost"] * (1 - 1e-9) or (r["proven_optimal"] == "yes" and n["cost"] > low * (1 + 1e-6)) or (pub and abs(100 * (n["cost"] / pub - 1) - float(r["change_percent"])) > 6e-5):
+                    fail.append("Three cables, %s: the tables do not agree with the network" % r["instance"])
+            if any(r["source"] != "tr-wfcrp" for r in rows) and "RouteSets" not in paths and ROUTESETS not in skipped:
+                skipped.append(ROUTESETS)
+            got = list(pool.map(check_cables, jobs))
+            print("Three cable types, networks:", report("Three cables", got))
+    for f in fail[:40]:
+        print("ERROR", f)
+    if skipped:
+        print("SKIPPED, source file not found:", ", ".join(skipped))
+    print("%d CHECKS FAILED" % len(fail) if fail else "ALL CHECKS PASSED" + (" (some were skipped)" if skipped else ""))
+    return 1 if fail else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

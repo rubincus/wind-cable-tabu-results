@@ -1,0 +1,84 @@
+{
+ "files": [
+  {
+   "path": ".gitattributes",
+   "size": 217,
+   "sha256": "f816bc9bd401a2219f98a517f6b8ec52cb3cc433523a7c2d395e0a8fe856bf3d"
+  },
+  {
+   "path": ".gitignore",
+   "size": 106,
+   "sha256": "955d7b70e00ecb1928a350ca52f03eb5332e7b9aa9a2a7d9741976794a009a5f"
+  },
+  {
+   "path": "LICENSE",
+   "size": 18657,
+   "sha256": "9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411"
+  },
+  {
+   "path": "README.md",
+   "size": 8987,
+   "sha256": "79dd87689501bdacd3d84fb1ebe7c0ac4e092a89a5c586bdcb6d4bf07c7fb3dd"
+  },
+  {
+   "path": "data/collection_systems.csv",
+   "size": 26208,
+   "sha256": "bcc6d0bd41accea60ae603dedb22865982b018eb21f7253d7ba29a5e594ac959"
+  },
+  {
+   "path": "data/collection_systems_runs.csv",
+   "size": 19581,
+   "sha256": "6be75976508d40f918b15f707275a662c990f95c74a4f92608c1923cace4dc2b"
+  },
+  {
+   "path": "data/routesets.csv",
+   "size": 1172632,
+   "sha256": "29b458aaf485012b3b762b20078c5639827178902c0120a73e21093ec9ce4c30"
+  },
+  {
+   "path": "data/routesets_runs.csv",
+   "size": 814908,
+   "sha256": "d6e3645603700bc590b42be367fc167c8237dc77beb8a8c2de4fbacb6c678560"
+  },
+  {
+   "path": "data/sources.csv",
+   "size": 2130,
+   "sha256": "c56b0ebd6ed76b248cddda4b83e9e02bd0d65f876eee99f6037b87d9e7ba2584"
+  },
+  {
+   "path": "data/three_cables.csv",
+   "size": 7309,
+   "sha256": "f6dd8c58a312cb011069f48c2475262e7f36cd0acdcd3e2dfcdf3d969735f3e2"
+  },
+  {
+   "path": "data/three_cables_runs.csv",
+   "size": 4387,
+   "sha256": "f5cdc2f7df6e5bcec844b7b93a390f0dcf6da436c664aa9cda964bc013fcf607"
+  },
+  {
+   "path": "scripts/verify_solutions.py",
+   "size": 28432,
+   "sha256": "aec9c1461bde7251293ce0b0eba5c06fcede2f8e3a79f6f9c813b6eed3391db4"
+  },
+  {
+   "path": "solutions/collection_systems.jsonl",
+   "size": 69868,
+   "sha256": "ed1f3a731de43cfed6b4807efe8301d6f6e582f2cf12730b4b5c7118bb9646b8"
+  },
+  {
+   "path": "solutions/routesets.jsonl",
+   "size": 2574640,
+   "sha256": "b81bdda82d79d70bce56af1b21be37cddc4fa247b097edd44bd318e93a5a9606"
+  },
+  {
+   "path": "solutions/routesets_additional_runs.jsonl",
+   "size": 459790,
+   "sha256": "a8a742c86192dfc103601fe9ca1c553578d6b550a0989c6ccfffe56d2c2414a7"
+  },
+  {
+   "path": "solutions/three_cables.jsonl",
+   "size": 13069,
+   "sha256": "afe54a1708da541adad1b7c083b243d86c7cabaf077bfb490d8259961bf1a610"
+  }
+ ]
+}

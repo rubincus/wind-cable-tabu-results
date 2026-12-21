@@ -1,0 +1,13 @@
+file,url,license,size,sha256
+optiwindnet-routesets-r26.10-v4.sqlite,https://doi.org/10.5281/zenodo.23537067,CC BY 4.0,79986688,9aa8214c43a78f22978000aca1833f8428b0dc9c8ace8dab0f4ba3182e4245e1
+optiwindnet-routesets-r26.10-v4.sqlite.xz,https://doi.org/10.5281/zenodo.23537067,CC BY 4.0,28464808,c78c8f3c0543468a48c24d02a08a9a71f9b385389b1e82b6af6bd5bbfdd05e3a
+MILP_model_comparison.v4.sqlite,https://doi.org/10.5281/zenodo.19798734,CC BY 4.0,258048,6100478b657155276b78080b1f4070299dd8a1974da5db7f7d5c9f2553e0f582
+MILP_model_comparison.v4.sqlite.xz,https://doi.org/10.5281/zenodo.19798734,CC BY 4.0,40884,c8fed56fa0238ddee80a8c98c02c605974d4d3b274e7d942b1b687057b6e1ce6
+paperdb.v4.sqlite,https://doi.org/10.5281/zenodo.19798734,CC BY 4.0,31096832,d40a43675bd7ad54ce3823d073fff6278385732a7db4b2538482ddd93a94f03f
+paperdb.v4.sqlite.xz,https://doi.org/10.5281/zenodo.19798734,CC BY 4.0,11464236,7ef9d8ff44ef3adf38ed36f61a16c7c3158c82e6974cd94f7d2297416aa5f9e1
+n120_s04_t01_w01.cable,https://github.com/mdeapedro/tr-wfcrp/tree/4bc780296df0399cef5bcb5bb20e911f368e0afc/instances,not stated,46,7e0a77a89d4884d6914a804434b07394d7ca4eaf24ac456fbaeda37f6849828f
+n120_s04_t01_w01.turb,https://github.com/mdeapedro/tr-wfcrp/tree/4bc780296df0399cef5bcb5bb20e911f368e0afc/instances,not stated,3503,cf78ca533e3d662d7061a74de32b22bf0c83f418cd4eb51f1820f74c7439f625
+n50_s01_t01_w01.cable,https://github.com/mdeapedro/tr-wfcrp/tree/4bc780296df0399cef5bcb5bb20e911f368e0afc/instances,not stated,46,7e0a77a89d4884d6914a804434b07394d7ca4eaf24ac456fbaeda37f6849828f
+n50_s01_t01_w01.turb,https://github.com/mdeapedro/tr-wfcrp/tree/4bc780296df0399cef5bcb5bb20e911f368e0afc/instances,not stated,1477,7be85d4c31a5234fb99e1ea177bfce69a99a96f69f12efbca6029ed75f200cc3
+n80_s01_t02_w01.cable,https://github.com/mdeapedro/tr-wfcrp/tree/4bc780296df0399cef5bcb5bb20e911f368e0afc/instances,not stated,46,d65ddd4ed43ec202e066c8b8fb37a7bd8862ebcadf558c4a467ca811bc0d245f
+n80_s01_t02_w01.turb,https://github.com/mdeapedro/tr-wfcrp/tree/4bc780296df0399cef5bcb5bb20e911f368e0afc/instances,not stated,2347,d2d8582c88939dcbd2223d7b6c3cb00da424518ae7f95729257dfebb06b445aa
