@@ -1,9 +1,12 @@
-# Wind farm cable routing with detours: networks and verification
+# Wind farm cable networks: price rule, networks and verification
 
 This repository holds networks of cables for wind farms: the best ones found for three public benchmarks, those of a farm of
-616 turbines proposed in Chile, and those of a test in 92 built farms with buried and submarine cables. It also holds the
-value of every run and a verification program. The networks come from a tabu search over the partition of the turbines into circuits. Every network can be checked
-against the published coordinates with this program, which uses only the Python standard library.
+616 turbines proposed in Chile, and those of three tests with the positions of 92 built farms. The tests study a rule that
+reads the number of turbines per circuit from the price list. The repository also holds the value of every run and a verification
+program. The networks come from a tabu search over the partition of the turbines into circuits. Every network can be checked against
+the published coordinates with this program, which uses only the Python standard library.
+
+The source code of the search is not included. It is available from the corresponding author on reasonable request.
 
 In this problem, the turbines of a farm are connected to its substations by branched circuits. A circuit has at most *K*
 turbines, cables must not cross, and a cable that would cross another one has to go around it (a detour).
@@ -138,24 +141,30 @@ meter for *f* turbines, trench included. It is the size with the lowest price pe
 
 ### Size limit in built farms
 
-A tool that minimizes the length needs a limit for the number of turbines per circuit. This test compares ways of choosing it in the
-92 layouts of RouteSets that are exactly as built. They have 16 to 175 turbines. There are two groups of prices:
+A tool that minimizes the length needs a limit for the number of turbines per circuit. These tests compare ways of choosing it in the
+92 layouts of RouteSets that are exactly as built. They have 16 to 175 turbines. These farms are offshore. Only their
+positions are used, not their turbines or cables. There are three groups of prices:
 
 - Buried cables: those of the case study, with six trench costs. A circuit has at most six turbines.
 - Submarine cables: 66 kV copper cables, with the prices, the capacities and the trench cost (304 €/m) of Castro Valerio et al.
   (2026), for turbines of 8, 10, 12 and 15 MW. A circuit has at most 11, 9, 7 and 6 turbines.
+- 24 further lists: the submarine cables with trenches of 76, 152 and 608 €/m (12 lists), and the buried cables with 90 and 80% of
+  their capacity and the six trench costs (12 lists).
 
-Two runs of 10 s were made for each list of prices and for each limit of two to eleven turbines (3,680 networks). The tables
-give the extra cost of the minimum-length design over the cheapest network of the farm, in percent. The columns with a trench cost
-or a turbine power are means over the farms.
+Two runs of 10 s were made for each list of prices and for each limit of two to eleven turbines (8,094 networks). Only two
+runs, both for Rudong H6 with the list `trench_19_capacity80`, gave no valid network. The
+minimum-length design is the shortest network found with a given limit, with the cheapest cable for each segment. The tables give its
+extra cost over the cheapest network of the farm, in percent. The columns with a trench cost, a turbine power or a capacity are means
+over the farms.
 
 Buried cables, 552 cases:
 
 | Limit of turbines per circuit | Designs | 19 €/m | 38 €/m | 76 €/m | 152 €/m | 304 €/m | 608 €/m | Mean | Largest |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Thickest cable | 1 | 23.2 | 19.6 | 14.7 | 8.6 | 3.6 | 1.2 | 11.8 | 32.2 |
+| One turbine less | 1 | 11.4 | 9.1 | 6.3 | 3.2 | 1.6 | 2.7 | 5.7 | 19.2 |
 | Price rule | 1 | 1.2 | 1.7 | 1.3 | 1.3 | 1.6 | 1.2 | 1.4 | 4.3 |
-| Price rule and neighbors | 3 | 1.2 | 1.5 | 1.3 | 1.3 | 1.5 | 1.0 | 1.3 | 3.6 |
+| Price rule and neighbors | 2.8 | 1.2 | 1.5 | 1.3 | 1.3 | 1.5 | 1.0 | 1.3 | 3.6 |
 | Sequence | 3.8 | 1.2 | 1.5 | 1.3 | 1.3 | 1.5 | 1.0 | 1.3 | 3.6 |
 | Estimate with distances | 1 | 2.3 | 2.0 | 1.3 | 2.3 | 2.6 | 1.2 | 2.0 | 7.7 |
 | Estimate, and one turbine less | 2 | 1.2 | 1.5 | 1.3 | 1.3 | 1.5 | 1.2 | 1.3 | 6.3 |
@@ -165,15 +174,30 @@ Submarine cables, 368 cases:
 | Limit of turbines per circuit | Designs | 8 MW | 10 MW | 12 MW | 15 MW | Mean | Largest |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Thickest cable | 1 | 3.6 | 5.0 | 3.1 | 4.3 | 4.0 | 11.2 |
+| One turbine less | 1 | 2.2 | 1.7 | 1.3 | 2.0 | 1.8 | 5.6 |
 | Price rule | 1 | 2.2 | 1.7 | 1.3 | 2.2 | 1.8 | 5.6 |
 | Price rule and neighbors | 3 | 1.4 | 1.3 | 1.2 | 1.6 | 1.4 | 3.8 |
 | Sequence | 3.3 | 1.3 | 1.2 | 1.2 | 1.7 | 1.3 | 4.2 |
 | Estimate with distances | 1 | 3.2 | 2.1 | 2.2 | 3.1 | 2.7 | 14.0 |
 | Estimate, and one turbine less | 2 | 2.8 | 1.8 | 1.4 | 1.7 | 2.0 | 14.0 |
 
+Further price lists, 2,208 cases. Submarine cables by trench cost, and buried cables by capacity:
+
+| Limit of turbines per circuit | Designs | 76 €/m | 152 €/m | 608 €/m | 90% | 80% | Mean | Largest |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Thickest cable | 1 | 15.1 | 9.1 | 1.4 | 17.4 | 13.9 | 12.1 | 41.5 |
+| One turbine less | 1 | 7.2 | 4.0 | 1.8 | 6.9 | 3.4 | 4.7 | 23.9 |
+| Price rule | 1 | 1.2 | 1.6 | 1.2 | 1.6 | 1.3 | 1.4 | 7.9 |
+| Price rule and neighbors | 2.8 | 1.1 | 1.3 | 0.9 | 1.4 | 1.2 | 1.2 | 6.1 |
+| Sequence | 3.7 | 1.2 | 1.3 | 0.9 | 1.4 | 1.2 | 1.2 | 7.5 |
+| Estimate with distances | 1 | 2.2 | 2.2 | 2.3 | 2.0 | 1.6 | 2.0 | 15.9 |
+| Estimate, and one turbine less | 2 | 1.5 | 1.7 | 2.2 | 1.4 | 1.2 | 1.5 | 15.9 |
+
 - Thickest cable: the most turbines that the thickest cable of the list carries.
+- One turbine less: one less than the thickest cable carries.
 - Price rule: the lowest-price size, defined above.
-- Price rule and neighbors: the cheapest one of the designs with that size, with one turbine less and with one turbine more.
+- Price rule and neighbors: the cheapest one of the designs with that size, with one turbine less and with one turbine more. When the
+  size is the largest or the smallest limit, there are only two designs.
 - Sequence: the procedure of Castro Valerio et al. (2026), which starts with the thickest cable and lowers the limit while the cost
   decreases.
 - Estimate with distances: the number of turbines per circuit *n* with the lowest value of
@@ -185,7 +209,7 @@ Submarine cables, 368 cases:
 - Estimate, and one turbine less: the cheaper one of the designs with the estimated size and with one turbine less.
 
 The price rule was found with the networks of the buried cables. The sizes that it gives for the submarine cables were written down before
-the runs with those cables.
+the runs with those cables. The 24 further lists were fixed before any of their results was computed.
 
 ### Other experiments
 
@@ -231,7 +255,7 @@ In one farm, He Dreiht, RouteSets offers links that leave the stated border over
 it. The published networks use them, and so do the networks of this repository.
 
 In CECEP Yangjiang Nanpeng Island, two links of the OptiWindNet mesh turn around the same border vertex and cross there, but the mesh
-does not list them as a crossing. This pair was added by hand in the test of the size limit.
+does not list them as a crossing. This pair was added by hand in the tests of the size limit.
 
 ## Files
 
@@ -261,16 +285,16 @@ does not list them as a crossing. This pair was added by hand in the test of the
 - `data/h2_magallanes_runs.csv`: one row per run, with its duration (`seconds`), the value it minimizes (`value`, in euros, or in
   meters in the settings of minimum length), its length, its circuits, the time of its last improvement in seconds and the
   cost of its network in every setting.
-- `data/submarine_cable_prices.csv`: one row per turbine power, with the cross-section and the price per meter, trench included, for each
-  number of turbines carried.
+- `data/submarine_cable_prices.csv`: one row per turbine power and trench cost, with the cross-section and the price per meter, trench
+  included, for each number of turbines carried.
 - `data/built_farms.csv`: one row per built farm and list of prices, with the two distances, the lowest-price size, the estimate with
   distances, the reference and the extra cost of the minimum-length design for each limit of turbines per circuit. The lists
   `trench_*` are those of the case study, and the lists `submarine_*` are those of the previous file. The lower bound of the reference is
-  given for the buried cables and for the submarine cables with turbines of 15 MW.
+  given for the lists `trench_19` to `trench_608` and for `submarine_15mw`.
 - `data/built_farms_runs.csv`: one row per run in the built farms, with its length, its circuits and its cost with each list of prices. The
   column `setting` is the list whose cost is minimized, or the limit of turbines per circuit when the length is minimized. A cost is
   empty when a circuit has more turbines than the cables of the list can carry.
-- `solutions/built_farms_runs.jsonl`: the 3,680 networks of the test in built farms, one per run.
+- `solutions/built_farms_runs.jsonl`: the 8,094 networks of the tests in built farms, one per run.
 - `data/experiments/`: values of the other experiments, described above.
 - `data/sources.csv`: origin, license, size and SHA-256 of the source files.
 - `PUBLIC_EXPORT_MANIFEST.json`: size and SHA-256 of the other files of this repository.

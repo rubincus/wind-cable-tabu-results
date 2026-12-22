@@ -513,6 +513,12 @@ def estimated_size(mean, gap, prices):
     return min(cost, key=cost.get)
 
 
+def buried_list(name):
+    """a setting of the case study whose prices are also used in the built farms: a trench cost, with 100, 90 or 80% of the capacity"""
+    trench, _, capacity = name[len("trench_"):].partition("_capacity")
+    return name.startswith("trench_") and trench.isdigit() and (capacity.isdigit() or "_capacity" not in name)
+
+
 def prices_of(setting):
     """prices per meter of one row of data/h2_magallanes_settings.csv or data/submarine_cable_prices.csv"""
     return [float(setting["price_eur_per_m_%d" % f]) for f in range(1, int(setting["max_turbines"]) + 1)]
@@ -591,13 +597,14 @@ def check_farm(job):
                 continue
             s = "length" if k == 6 else "length_max%d" % k  # the shortest network of the runs with at most k turbines per circuit
             over[k] = 100 * (min((float(q["length_m"]), c) for q, c in zip(runs, cost) if q["setting"] == s)[1] / ref - 1)
-            if not said or abs(over[k] - float(said)) > 6e-5:
+            if not said or abs(over[k] - float(said)) > 6e-7:
                 err.append("%s: the extra cost with at most %d turbines differs from the stated one" % (name, k))
         k = most  # the sequence of Castro Valerio et al. (2026) lowers the limit while the cost decreases
         while k > 2 and over[k - 1] < over[k]:
             k -= 1
         near = min(over[c] for c in (low - 1, low, low + 1) if c in over)
-        extra.append((name.split("_")[0], (over[most], over[low], near, over[k], over[n], min(over[c] for c in (n, n - 1) if c in over))))
+        kind = "further" if "_capacity" in name or "_trench_" in name else name.split("_")[0]
+        extra.append((kind, (over[most], over[max(2, most - 1)], over[low], near, over[k], over[n], min(over[c] for c in (n, n - 1) if c in over))))
     return farm, err, extra
 
 
@@ -771,7 +778,7 @@ def main():
             print("H2 Magallanes case study, lower bounds with their dual prices:", report("H2 Magallanes, lower bound", got))
             # --- size limit in built farms: the positions are those of RouteSets
             rows, every, drawn = table("built_farms.csv"), table("built_farms_runs.csv"), networks("built_farms_runs.jsonl")
-            lists = {s: prices_of(r) for s, r in settings.items() if s.startswith("trench_") and s[len("trench_"):].isdigit()}
+            lists = {s: prices_of(r) for s, r in settings.items() if buried_list(s)}
             for r in table("submarine_cable_prices.csv"):
                 lists[r["price_list"]] = p = prices_of(r)
                 if lowest_price_size(p) != int(r["lowest_price_turbines_per_circuit"]) or min(p) <= float(r["trench_eur_per_m"]):
@@ -798,12 +805,12 @@ def main():
                     jobs.append((k, a, b, c, (lay.points[:lay.T], lay.points[-lay.R:]), lists))
                 got = list(pool.map(check_farm, jobs))
                 print("Built farms, tables:", report("Built farms", got))
-                for kind, title in (("trench", "buried"), ("submarine", "submarine")):
+                for kind, title in (("trench", "with buried cables"), ("submarine", "with submarine cables"), ("further", "with the 24 further price lists")):
                     x = [e for _, _, g in got for c, e in g if c == kind]
                     if x:
-                        print("   %d cases with %s cables; mean (and largest) extra cost of the minimum-length design: %s" % (len(x), title, "; ".join(
+                        print("   %d cases %s; mean (and largest) extra cost of the minimum-length design: %s" % (len(x), title, "; ".join(
                             "%s %.2f%% (%.2f%%)" % (t, sum(e[i] for e in x) / len(x), max(e[i] for e in x)) for i, t in enumerate((
-                                "thickest cable", "price rule", "price rule and neighbors", "sequence", "estimate with distances", "estimate and one less")))))
+                                "thickest cable", "one turbine less", "price rule", "price rule and neighbors", "sequence", "estimate with distances", "estimate and one less")))))
             elif ROUTESETS not in skipped:
                 skipped.append(ROUTESETS)
     for f in fail[:40]:

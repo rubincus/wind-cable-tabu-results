@@ -17,18 +17,18 @@
   },
   {
    "path": "README.md",
-   "size": 27362,
-   "sha256": "68e24a195f658b38d5ae0705713d84e77b7e465d70a1f546dfe25e0888997fda"
+   "size": 29160,
+   "sha256": "5bf57614c8a30a2a74d46fc9e7b363f708e60c97fdba0ba3d1f4322af3a849d2"
   },
   {
    "path": "data/built_farms.csv",
-   "size": 215930,
-   "sha256": "29b03916678dda2c82d31f44300f38366c1a1a38ae08db00274f869ed7c7223d"
+   "size": 767660,
+   "sha256": "0bafd8f9c50135f630e9cbb00abe63d3a630827fcd88f5e894fc4805be10a2c3"
   },
   {
    "path": "data/built_farms_runs.csv",
-   "size": 683383,
-   "sha256": "edc34a863c55422d92845b653ef1d43bd8955120d21423b72a03f68a86465d5c"
+   "size": 4150326,
+   "sha256": "c433f0c1844fca708eeaf35737595f0bcd668531ffe33c6cfc71cf79ae7f083e"
   },
   {
    "path": "data/collection_systems.csv",
@@ -117,8 +117,8 @@
   },
   {
    "path": "data/submarine_cable_prices.csv",
-   "size": 963,
-   "sha256": "9ee69357e6f52fe1aedba70ca31aefd21e02747d046cfe01c9a5224341c2afbe"
+   "size": 2655,
+   "sha256": "59b28812b4eeb6e383620dda4c5f0876ee1161b0a4998daa5e724100fc42b76d"
   },
   {
    "path": "data/three_cables.csv",
@@ -132,13 +132,13 @@
   },
   {
    "path": "scripts/verify_solutions.py",
-   "size": 47222,
-   "sha256": "eb6b51bae3eb0054764ce48a4bf0a1da3b287978f8580d01d40ffb9a15d8242e"
+   "size": 47707,
+   "sha256": "238bb46a97aab8d7981dcef303b62aae5a3cd99c5ac22a9353f811ad334c7344"
   },
   {
    "path": "solutions/built_farms_runs.jsonl",
-   "size": 1559955,
-   "sha256": "7ce16c1628231e755663033482691e2340c3657936dc68ff6b4eee0987d4449e"
+   "size": 3464256,
+   "sha256": "ea7006265e3dec785b9974f94725e49b3c5f7572382ce633ff4f94c5d8450c5a"
   },
   {
    "path": "solutions/collection_systems.jsonl",
