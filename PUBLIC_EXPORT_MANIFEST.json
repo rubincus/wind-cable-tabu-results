@@ -17,8 +17,8 @@
   },
   {
    "path": "README.md",
-   "size": 29160,
-   "sha256": "5bf57614c8a30a2a74d46fc9e7b363f708e60c97fdba0ba3d1f4322af3a849d2"
+   "size": 30219,
+   "sha256": "5ad9f20fc930448757bc573cd1d236722f811af91ae1874461fe306e45aed9ef"
   },
   {
    "path": "data/built_farms.csv",
@@ -81,14 +81,19 @@
    "sha256": "f85e5011a3baefb05af5d89411ae4b899113504d2a809bf358bbeaddbf14c7ed"
   },
   {
+   "path": "data/h2_magallanes_boundary.csv",
+   "size": 94287,
+   "sha256": "266f2eabbba279fcdcad3813ece7422269b8fc23a682ed17c12f56b23c8708da"
+  },
+  {
    "path": "data/h2_magallanes_dual_prices.csv",
    "size": 352731,
    "sha256": "a8337128b5a476c40f5f5266f37c0e64879bf7f5e80734aba21be974dae0c59a"
   },
   {
    "path": "data/h2_magallanes_layout.json",
-   "size": 54999,
-   "sha256": "cc615e35459bc04fbaa19016f8adc2c6ff37b02fc36864214ff6de0d13356fa6"
+   "size": 55041,
+   "sha256": "004959037e5355460b1f9c974b068b9d7f8a56091c8b4f88a89a804ffc1cfefa"
   },
   {
    "path": "data/h2_magallanes_runs.csv",
@@ -102,8 +107,8 @@
   },
   {
    "path": "data/routesets.csv",
-   "size": 1172632,
-   "sha256": "29b458aaf485012b3b762b20078c5639827178902c0120a73e21093ec9ce4c30"
+   "size": 1222803,
+   "sha256": "7822e1b0c98ea9947c016ea8c7a5ab5a09bc51e0c5e2e8ea8145bf683da540bf"
   },
   {
    "path": "data/routesets_runs.csv",
@@ -132,8 +137,8 @@
   },
   {
    "path": "scripts/verify_solutions.py",
-   "size": 47707,
-   "sha256": "238bb46a97aab8d7981dcef303b62aae5a3cd99c5ac22a9353f811ad334c7344"
+   "size": 50212,
+   "sha256": "8c7b8081cc457ef7b6e90427fe4f7ae53a5ffee06d0ce4192bdbe4b4095aa4b4"
   },
   {
    "path": "solutions/built_farms_runs.jsonl",
@@ -149,6 +154,11 @@
    "path": "solutions/h2_magallanes.jsonl",
    "size": 112930,
    "sha256": "173a3e680abab7156aa82a53abe2bb5588f0288d631ccab8fc1e1edc357aa66d"
+  },
+  {
+   "path": "solutions/h2_magallanes_boundary.jsonl",
+   "size": 317109,
+   "sha256": "312c44f3711eec08551cd1a7e321b609f80151a40da549d224e7c2324d19268e"
   },
   {
    "path": "solutions/h2_magallanes_runs.jsonl",

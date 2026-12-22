@@ -2,7 +2,7 @@
  "name": "H2 Magallanes",
  "source": "Environmental impact study of H2 Magallanes (TEC H2 MAG SpA, 2025), file 2165025085 of the Chilean environmental assessment system (SEIA), annex 1-E: digital map of the works",
  "crs": "WGS 84 / UTM zone 19S (EPSG:32719), meters",
- "note": "Turbines in the order of the study. The substation of each electrolysis center is the centroid of its site. The boundary is the property boundary of the farm; the networks were not constrained by it.",
+ "note": "Turbines in the order of the study. The substation of each electrolysis center is the centroid of its site. The boundary is the property boundary of the farm. Only the networks of solutions/h2_magallanes_boundary.jsonl are constrained by it.",
  "turbines": [
   {
    "id": "CG-0001",

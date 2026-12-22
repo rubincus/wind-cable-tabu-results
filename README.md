@@ -77,6 +77,10 @@ reference of the same trench cost, which is defined below. The table gives the b
 12 runs of 900 s were made for the trenches of 76, 152 and 304 €/m and for the minimum length with up to six turbines per
 circuit.
 
+In these runs, cables can cross the property boundary. The best network of each setting was then drawn again inside the boundary,
+with the same connections. Its value increases by at most 0.025%. Another 75 runs of 180 s impose the boundary in eight
+settings. For the trenches of 76, 152 and 304 €/m, their best costs differ from the earlier ones by at most 0.05%.
+
 | Setting | Objective | Best network | Cable (km) | Circuits | Reference above its lower bound | Lowest-price size |
 |---|---|---:|---:|---:|---:|---:|
 | `trench_19` | investment; trench of 19 €/m | 240.10 M€ | 938.9 | 177 | 0.75% | 3 |
@@ -265,7 +269,7 @@ does not list them as a crossing. This pair was added by hand in the tests of th
 - `solutions/three_cables.jsonl`: one network per instance, the least expensive one found.
 - `data/routesets.csv`: one row per instance, with the layout, the published reference and the lengths found. `published_in`
   and `published_id` give the database of the reference and its identifier there, and `circuit_limit` is the number of circuits
-  allowed in the search.
+  allowed in the search. `farm` is the farm from which the layout comes. The confidence intervals of the article resample whole farms.
 - `data/routesets_runs.csv`: length of every run. The column `run_s` is the run with seed *s*.
 - `data/collection_systems.csv`, `data/collection_systems_runs.csv`: the same for the second benchmark.
 - `data/three_cables.csv`, `data/three_cables_runs.csv`: the same for the third one, with costs in euros. In the derived
@@ -285,6 +289,9 @@ does not list them as a crossing. This pair was added by hand in the tests of th
 - `data/h2_magallanes_runs.csv`: one row per run, with its duration (`seconds`), the value it minimizes (`value`, in euros, or in
   meters in the settings of minimum length), its length, its circuits, the time of its last improvement in seconds and the
   cost of its network in every setting.
+- `data/h2_magallanes_boundary.csv`, `solutions/h2_magallanes_boundary.jsonl`: the networks inside the property boundary. The column
+  `network` is `design` for the best network of a setting, drawn again with the same connections, and `run` for a run with the
+  boundary imposed. `value_without_boundary` is the value of the best network of the setting without the boundary.
 - `data/submarine_cable_prices.csv`: one row per turbine power and trench cost, with the cross-section and the price per meter, trench
   included, for each number of turbines carried.
 - `data/built_farms.csv`: one row per built farm and list of prices, with the two distances, the lowest-price size, the estimate with
@@ -319,7 +326,8 @@ carry 5, 7 and 12 turbines and cost 430, 480 and 610 euros per meter, and the nu
 
 The files of the case study use the encoding of RouteSets without border vertices (*B* = 0). Its layout is
 `data/h2_magallanes_layout.json`: the rows are the turbines, in the order of that file, followed by the substations, so that
-substation -7 is the first one listed.
+substation -7 is the first one listed. In `h2_magallanes_boundary.jsonl`, *B* = 348: the vertices of the property boundary go between
+the turbines and the substations, in the order of that file and without the last one, which repeats the first.
 
 ## Sources
 

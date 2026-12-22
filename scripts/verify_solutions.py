@@ -15,7 +15,8 @@ Checks that need a missing file are skipped and reported. For every network, the
 5. recomputes the length of the published network used as reference, and checks that RouteSets holds no shorter one;
 6. checks that the tables in data/ agree with the networks and with the values of the runs.
 The case study needs no source file: its positions are in data/h2_magallanes_layout.json, and the cable that lies outside its
-property boundary is measured and compared with the stated value. In the case study and in the test of the size limit in built
+property boundary is measured and compared with the stated value. No cable may leave the boundary in the networks of
+solutions/h2_magallanes_boundary.jsonl, and those of the designs must keep the connections of the design. In the case study and in the test of the size limit in built
 farms, it also recomputes the reference of each list of prices (the cheapest of all networks), the lowest-price size, the estimate
 with distances and the extra cost of designing for minimum length. The lower bounds are not recomputed. They are compared with the
 networks, and those of the case study are also checked against their dual prices, for some groups of turbines (see check_bound).
@@ -436,15 +437,16 @@ def check_cables(job):
 
 
 class CaseLayout:
-    """layout of the case study, read from data/h2_magallanes_layout.json: the turbines and then the substations, without
-    border vertices; the boundary is only used to measure the cable that lies outside it"""
+    """layout of the case study, read from data/h2_magallanes_layout.json: the turbines and then the substations, with the
+    vertices of the property boundary between them if border is true; the cable that lies outside the boundary is measured"""
 
-    def __init__(self, path):
+    def __init__(self, path, border=False):
         with open(path, encoding="utf-8") as f:
             d = json.load(f)
         self.name = d["name"]
-        self.points = [(p["x"], p["y"]) for p in d["turbines"]] + [(p["x"], p["y"]) for p in d["substations"]]
-        self.T, self.R, self.B = len(d["turbines"]), len(d["substations"]), 0
+        ring = [tuple(p) for p in d["boundary"][:-1]] if border else []
+        self.points = [(p["x"], p["y"]) for p in d["turbines"]] + ring + [(p["x"], p["y"]) for p in d["substations"]]
+        self.T, self.R, self.B = len(d["turbines"]), len(d["substations"]), len(ring)
         self.zones, self.allowed = [], [[tuple(p) for p in d["boundary"]]]
         xs, ys = zip(*self.points)
         self.width = max(max(xs) - min(xs), max(ys) - min(ys))
@@ -490,6 +492,16 @@ def check_case(job):
         return rec["instance"], err, dict(circuits=net.circuits(), over=over, bends=len(rec["clone2prime"]), outside=out, groups=net.groups(load))
     except (ValueError, KeyError, IndexError, TypeError, ZeroDivisionError) as e:
         return rec["instance"], ["%s: %s" % (type(e).__name__, e)], {}
+
+
+def connections(rec, lay):
+    """the turbine or substation that follows each turbine, without the bends of the cables"""
+    out = []
+    for j in rec["edges"][:lay.T]:
+        while j >= lay.T:
+            j = rec["edges"][j - lay.B]
+        out.append(j)
+    return out
 
 
 def distances(turbines, substations):
@@ -768,6 +780,24 @@ def main():
                     fail.append("H2 Magallanes, %s: the tables do not agree with the network" % s)
             if len(rows) != len(nets) or set(settings) != {r["setting"] for r in rows}:
                 fail.append("H2 Magallanes: the tables do not list the same settings")
+            inside, near, best = CaseLayout(os.path.join(ROOT, "data", "h2_magallanes_layout.json"), border=True), [], {}
+            for r, n in zip(rows, nets):
+                best[r["setting"]] = (n["length"] if r["setting"].startswith("length") else float(r["cost_eur_" + r["setting"]]), connections(n, lay))
+            drawn_in, nets_in = table("h2_magallanes_boundary.csv"), networks("h2_magallanes_boundary.jsonl")
+            got = list(pool.map(check_case, [(n, dict(r, cable_outside_boundary_m="0"), settings, inside) for r, n in zip(drawn_in, nets_in)]))
+            print("H2 Magallanes case study, networks inside the property boundary:", report("H2 Magallanes, inside the boundary", got))
+            for r, n in zip(drawn_in, nets_in):
+                s, (value, links) = r["setting"], best[r["setting"]]
+                own = n["length"] if s.startswith("length") else float(r["cost_eur_" + s])
+                if (r["network"], s, r["seed"]) != (n["network"], n["setting"], str(n["seed"])) or abs(float(r["value"]) / own - 1) > 1e-9 or abs(float(r["value_without_boundary"]) / value - 1) > 1e-9:
+                    fail.append("H2 Magallanes, inside the boundary, %s: the table does not agree with the network" % n["instance"])
+                if r["network"] == "design":
+                    near.append(100 * (own / value - 1))
+                    if connections(n, inside) != links:
+                        fail.append("H2 Magallanes, inside the boundary, %s: the connections of the design have changed" % n["instance"])
+            if len(drawn_in) != len(nets_in) or {r["setting"] for r in drawn_in if r["network"] == "design"} != set(settings) or len(near) != len(settings):
+                fail.append("H2 Magallanes, inside the boundary: a design is missing")
+            print("   designs drawn again with the same connections: %d, change of their value: %.4f to %.4f%%" % (len(near), min(near), max(near)))
             two = distances(lay.points[:lay.T], lay.points[lay.T:])
             for r in settings.values():
                 fail.extend("H2 Magallanes, " + e for e in check_setting(r, every, two))
