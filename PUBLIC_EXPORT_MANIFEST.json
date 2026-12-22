@@ -17,8 +17,18 @@
   },
   {
    "path": "README.md",
-   "size": 13165,
-   "sha256": "bc79b58467e2295f2d7f507dec18c3bb468203bcc9682e1796ce20730f1a5eff"
+   "size": 23346,
+   "sha256": "694c0832a965a7f3cb9c944fd572bf7407dee606784316db313e3fa96aa16466"
+  },
+  {
+   "path": "data/built_farms.csv",
+   "size": 120437,
+   "sha256": "3ddc13e705456d499c304b8ac6f87d4da3e1c2bef270559777692a495b538e1e"
+  },
+  {
+   "path": "data/built_farms_runs.csv",
+   "size": 337277,
+   "sha256": "a49844f9039b1972c7521074ba4e2df25afbbd5304c8f76ebb16fce78e52a2e7"
   },
   {
    "path": "data/collection_systems.csv",
@@ -32,8 +42,13 @@
   },
   {
    "path": "data/h2_magallanes.csv",
-   "size": 5256,
-   "sha256": "db61ebac188d2df6ed9674bed91e153b6812a35040387fcb08a9457e5d264100"
+   "size": 58143,
+   "sha256": "f85e5011a3baefb05af5d89411ae4b899113504d2a809bf358bbeaddbf14c7ed"
+  },
+  {
+   "path": "data/h2_magallanes_dual_prices.csv",
+   "size": 352731,
+   "sha256": "a8337128b5a476c40f5f5266f37c0e64879bf7f5e80734aba21be974dae0c59a"
   },
   {
    "path": "data/h2_magallanes_layout.json",
@@ -42,13 +57,13 @@
   },
   {
    "path": "data/h2_magallanes_runs.csv",
-   "size": 5492,
-   "sha256": "afc5b598a229deaca75f3f8d40d2e86e38974bf81034271c2ff86b107c020d89"
+   "size": 238878,
+   "sha256": "b4e81425fcdc813aae1d8be3f199c69dbe9c13199933dbbc6315e46348d86c74"
   },
   {
    "path": "data/h2_magallanes_settings.csv",
-   "size": 3671,
-   "sha256": "54576104f41be0b51254894aacb4986878985f62c184847ecf9360ba575cf954"
+   "size": 14805,
+   "sha256": "ce7849120245d62734496af0c7d5bdd96ddc9cc97d66be7ebc8001b1c72e877a"
   },
   {
    "path": "data/routesets.csv",
@@ -77,8 +92,13 @@
   },
   {
    "path": "scripts/verify_solutions.py",
-   "size": 33254,
-   "sha256": "98e84450ddca78e51c06b8d42102586be9565f4b6257308ccd88edc4c9886de8"
+   "size": 44770,
+   "sha256": "7fc13131f9335c4615340be626404ecf3bcc616cd0ec43277f9732a9b729d8c4"
+  },
+  {
+   "path": "solutions/built_farms_runs.jsonl",
+   "size": 872744,
+   "sha256": "1edbfd2c4dadd70034e4571e4019c205597c53d079d7b094c03472dd0bd162d6"
   },
   {
    "path": "solutions/collection_systems.jsonl",
@@ -87,8 +107,13 @@
   },
   {
    "path": "solutions/h2_magallanes.jsonl",
-   "size": 27142,
-   "sha256": "de3064e0e75ff0e91e15aeede120435538254dd8303cf1499c17153204d8a6a5"
+   "size": 112930,
+   "sha256": "173a3e680abab7156aa82a53abe2bb5588f0288d631ccab8fc1e1edc357aa66d"
+  },
+  {
+   "path": "solutions/h2_magallanes_runs.jsonl",
+   "size": 795617,
+   "sha256": "9ba86deb645a5cfc0c7860578dd13e8c6ea2c3e4f38c6a9d496e8dac001e20de"
   },
   {
    "path": "solutions/routesets.jsonl",

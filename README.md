@@ -1,9 +1,9 @@
 # Wind farm cable routing with detours: networks and verification
 
-This repository holds the best networks found for three public benchmarks of the wind farm cable routing problem and for a
-planned farm of 616 turbines, the value of every run and a verification program. The networks come from a tabu search over the partition of the turbines
-into circuits. Every network can be checked against the published coordinates with the program included here, which uses
-only the Python standard library.
+This repository holds networks of cables for wind farms: the best ones found for three public benchmarks, those of a farm of
+616 turbines proposed in Chile, and those of a test in 92 built farms. It also holds the value of every run and a verification
+program. The networks come from a tabu search over the partition of the turbines into circuits. Every network can be checked
+against the published coordinates with this program, which uses only the Python standard library.
 
 In this problem, the turbines of a farm are connected to its substations by branched circuits. A circuit has at most *K*
 turbines, cables must not cross, and a cable that would cross another one has to go around it (a detour).
@@ -54,33 +54,115 @@ and 120 turbines. The costs of 24 of them and that of `n50_s01_t01_w01` are prov
 HiGHS, within a relative gap of 10⁻⁶ and for the links of the OptiWindNet mesh, a Delaunay triangulation and its diagonals. The
 other test farms have a lower bound.
 
-### H2 Magallanes, a planned farm with buried cables
+### H2 Magallanes, a farm with buried cables
 
-The collection network of H2 Magallanes, a green-hydrogen project under environmental assessment in southern Chile:
-616 turbines of 8 MW and 7 electrolysis centers, each with a substation. The cables are buried 33 kV copper cables
-that carry up to six turbines. Each setting gives the price of one metre of cable, with its trench, for each number of
-turbines carried; the search minimizes the sum of these prices over the network, crossings are avoided with detours, and the
-number of circuits is free. 90 runs of 180 s were made on one processor thread each: ten per setting, and five in
-each variant of the losses.
+The collection network of H2 Magallanes, a green-hydrogen project proposed for southern Chile: 616 turbines of 8 MW and
+7 electrolysis centers, each with a substation. The positions come from its environmental impact study of 2025. The project
+was withdrawn from assessment in November 2026, and it is used here as a design case. The cables are buried 33 kV copper cables,
+with the prices and capacities of Castro Valerio et al. (2026), and they carry up to six turbines. Each setting gives the price of
+one metre of cable, with its trench, for each number of turbines carried. The search minimizes the sum of these prices over the
+network, crossings are avoided with detours, and the number of circuits is free.
 
-| Setting | Objective | Best network | Cable (km) | Circuits |
-|---|---|---:|---:|---:|
-| `trench_76` | investment; trench of 76 €/m | 292.10 M€ | 857.5 | 155 |
-| `trench_152` | investment; trench of 152 €/m | 356.26 M€ | 789.9 | 138 |
-| `trench_304` | investment; trench of 304 €/m | 471.28 M€ | 727.6 | 122 |
-| `length` | minimum length; the cables are then sized with the prices of trench_152 | 674.85 km | 674.8 | 107 |
-| `losses` | investment and losses; trench of 152 €/m, capacity factor 0.50, energy at 40 €/MWh | 403.82 M€ | 763.3 | 132 |
-| `losses_cf40` | as losses, with a capacity factor of 0.40 | 391.89 M€ | 769.2 | 131 |
-| `losses_cf60` | as losses, with a capacity factor of 0.60 | 417.12 M€ | 753.4 | 129 |
-| `losses_value20` | as losses, with energy at 20 €/MWh | 380.08 M€ | 775.1 | 134 |
-| `losses_value60` | as losses, with energy at 60 €/MWh | 426.90 M€ | 752.0 | 128 |
-| `failures_130h` | as losses, plus the energy not supplied: 0.02 failures per km and year, 130 h to restore | 415.22 M€ | 767.5 | 133 |
-| `failures_30d` | as failures_130h, with 30 days to restore | 467.72 M€ | 763.5 | 130 |
+There are 36 settings with prices: six trench costs with three cable capacities, a power factor of 0.95, and combinations
+with losses and failures. Four more settings have the prices of another one. In `trench_152_shortest_trees`, each circuit is
+represented by its shortest tree and not by its cheapest one. In the three that end in `_max7`, a circuit can have seven turbines.
+The settings that start with `length` minimize the length with a limit of two to six turbines per circuit.
+
+285 runs of 180 s were made on one processor thread each, five or ten per setting. Another 15 runs allow seven
+turbines per circuit, with a conductor of 2,000 mm² and trenches of 152, 304 and 608 €/m. None of them gives a cheaper network. The
+table gives the best network of these runs. Another 12 runs of 900 s were made for the trenches of 76, 152 and 304 €/m and
+for the minimum length with up to six turbines per circuit.
+
+| Setting | Objective | Best network | Cable (km) | Circuits | Reference above its lower bound | Estimated size |
+|---|---|---:|---:|---:|---:|---:|
+| `trench_19` | investment; trench of 19 €/m | 240.10 M€ | 938.9 | 177 | 0.75% | 3 |
+| `trench_38` | investment; trench of 38 €/m | 258.15 M€ | 892.6 | 163 | 0.81% | 4 |
+| `trench_76` | investment; trench of 76 €/m | 292.10 M€ | 857.5 | 155 | 0.88% | 4 |
+| `trench_152` | investment; trench of 152 €/m | 356.26 M€ | 789.9 | 138 | 0.71% | 4 |
+| `trench_304` | investment; trench of 304 €/m | 471.28 M€ | 727.6 | 122 | 0.56% | 5 |
+| `trench_608` | investment; trench of 608 €/m | 685.36 M€ | 687.1 | 112 | 0.81% | 6 |
+| `trench_19_capacity90` | investment; trench of 19 €/m, cables at 90% of their capacity | 274.07 M€ | 1026.5 | 203 | 0.64% | 3 |
+| `trench_38_capacity90` | investment; trench of 38 €/m, cables at 90% of their capacity | 293.19 M€ | 929.8 | 177 | 0.67% | 4 |
+| `trench_76_capacity90` | investment; trench of 76 €/m, cables at 90% of their capacity | 327.75 M€ | 883.1 | 164 | 0.74% | 4 |
+| `trench_152_capacity90` | investment; trench of 152 €/m, cables at 90% of their capacity | 394.49 M€ | 835.3 | 148 | 0.67% | 4 |
+| `trench_304_capacity90` | investment; trench of 304 €/m, cables at 90% of their capacity | 515.43 M€ | 759.1 | 131 | 0.76% | 5 |
+| `trench_608_capacity90` | investment; trench of 608 €/m, cables at 90% of their capacity | 739.78 M€ | 715.4 | 120 | 0.66% | 6 |
+| `trench_19_capacity80` | investment; trench of 19 €/m, cables at 80% of their capacity | 308.20 M€ | 1231.0 | 249 | 0.48% | 2 |
+| `trench_38_capacity80` | investment; trench of 38 €/m, cables at 80% of their capacity | 331.04 M€ | 1064.3 | 211 | 0.70% | 3 |
+| `trench_76_capacity80` | investment; trench of 76 €/m, cables at 80% of their capacity | 370.12 M€ | 951.9 | 180 | 0.58% | 4 |
+| `trench_152_capacity80` | investment; trench of 152 €/m, cables at 80% of their capacity | 439.43 M€ | 880.0 | 165 | 0.72% | 4 |
+| `trench_304_capacity80` | investment; trench of 304 €/m, cables at 80% of their capacity | 571.17 M€ | 842.6 | 151 | 0.77% | 4 |
+| `trench_608_capacity80` | investment; trench of 608 €/m, cables at 80% of their capacity | 816.85 M€ | 779.2 | 136 | 0.87% | 5 |
+| `trench_152_pf095` | investment; trench of 152 €/m, power factor of 0.95 | 394.44 M€ | 813.7 | 143 | 0.67% | 4 |
+| `trench_152_shortest_trees` | as trench_152, each circuit with its shortest tree | 355.89 M€ | 791.9 | 138 |  |  |
+| `trench_152_max7` | as trench_152, up to seven turbines per circuit | 356.06 M€ | 798.1 | 140 |  |  |
+| `trench_304_max7` | as trench_304, up to seven turbines per circuit | 472.25 M€ | 720.1 | 121 |  |  |
+| `trench_608_max7` | as trench_608, up to seven turbines per circuit | 685.50 M€ | 677.2 | 106 |  |  |
+| `losses` | investment and losses; trench of 152 €/m, capacity factor 0.50, energy at 40 €/MWh | 404.27 M€ | 757.5 | 130 | 0.59% | 5 |
+| `losses_cf40` | as losses, with a capacity factor of 0.40 | 391.88 M€ | 775.4 | 135 | 0.61% | 5 |
+| `losses_cf60` | as losses, with a capacity factor of 0.60 | 417.69 M€ | 750.0 | 128 | 0.57% | 5 |
+| `losses_value20` | as losses, with energy at 20 €/MWh | 380.57 M€ | 779.1 | 135 | 0.65% | 5 |
+| `losses_value60` | as losses, with energy at 60 €/MWh | 427.77 M€ | 747.1 | 127 | 0.55% | 5 |
+| `failures_130h` | as losses, plus the energy not supplied: 0.02 failures per km and year, 130 h to restore | 415.83 M€ | 764.9 | 131 | 0.58% | 5 |
+| `failures_30d` | as failures_130h, with 30 days to restore | 468.06 M€ | 772.0 | 133 | 0.57% | 5 |
+| `failures_130h_cf40_value20` | as failures_130h, with a capacity factor of 0.40 and energy at 20 €/MWh | 378.91 M€ | 776.5 | 135 | 0.68% | 5 |
+| `failures_130h_cf40_value40` | as failures_130h, with a capacity factor of 0.40 and energy at 40 €/MWh | 400.76 M€ | 776.4 | 134 | 0.61% | 5 |
+| `failures_130h_cf40_value60` | as failures_130h, with a capacity factor of 0.40 and energy at 60 €/MWh | 423.29 M€ | 759.4 | 130 | 0.58% | 5 |
+| `failures_130h_cf50_value20` | as failures_130h, with a capacity factor of 0.50 and energy at 20 €/MWh | 386.58 M€ | 770.5 | 133 | 0.65% | 5 |
+| `failures_130h_cf50_value60` | as failures_130h, with a capacity factor of 0.50 and energy at 60 €/MWh | 445.30 M€ | 746.9 | 126 | 0.54% | 5 |
+| `failures_130h_cf60_value20` | as failures_130h, with a capacity factor of 0.60 and energy at 20 €/MWh | 394.39 M€ | 774.1 | 133 | 0.62% | 5 |
+| `failures_130h_cf60_value40` | as failures_130h, with a capacity factor of 0.60 and energy at 40 €/MWh | 431.60 M€ | 751.4 | 128 | 0.57% | 5 |
+| `failures_130h_cf60_value60` | as failures_130h, with a capacity factor of 0.60 and energy at 60 €/MWh | 467.82 M€ | 747.7 | 127 | 0.49% | 5 |
+| `failures_130h_trench76` | as failures_130h, with a trench of 76 €/m | 354.80 M€ | 815.4 | 144 | 0.65% | 4 |
+| `failures_130h_trench304` | as failures_130h, with a trench of 304 €/m | 528.62 M€ | 707.0 | 118 | 0.62% | 6 |
+| `length` | minimum length, up to six turbines per circuit | 674.85 km | 674.8 | 107 | 1.32% |  |
+| `length_max5` | minimum length, up to five turbines per circuit | 744.22 km | 744.2 | 129 | 1.14% |  |
+| `length_max4` | minimum length, up to four turbines per circuit | 852.77 km | 852.8 | 160 | 1.12% |  |
+| `length_max3` | minimum length, up to three turbines per circuit | 1034.62 km | 1034.6 | 209 | 0.87% |  |
+| `length_max2` | minimum length, up to two turbines per circuit | 1399.48 km | 1399.5 | 312 | 0.38% |  |
 
 The value of the best network is its cost in its own setting: the investment plus, where the setting includes them, the
-present values over 25 years at 8% of the losses and of the energy not supplied while a cable is repaired. In the setting
-`length` it is the length. `data/h2_magallanes.csv` also gives the cost, the losses and the energy not supplied of every
-best network in the other settings.
+present values over 25 years at 8% of the losses and of the energy not supplied while a cable is repaired. In the settings
+that start with `length` it is the length.
+
+The reference of a setting is the cheapest network of all the runs of 180 s under the prices of that setting. It may come from the
+runs of another setting. For the length, it is the shortest network with that limit. The lower bound is the linear relaxation of
+the choice of circuits, with straight cables, and it ignores crossings. The file `data/h2_magallanes_dual_prices.csv` holds one dual
+price per turbine for each bound. A bound is valid if every group of turbines that fits in a circuit costs at least the sum of its
+dual prices, minus a margin for each of its turbines. The margin is the sum of all dual prices minus the bound, divided by the
+number of turbines.
+
+The estimated size is the number of turbines per circuit *n* with the lowest value of
+
+κ(*n*) = [(*a* − (*n* − 1) *s*/2) *q*(*n*) + *s* (*q*(1) + … + *q*(*n* − 1))] / *n*,
+
+where *q*(*f*) is the price per metre for *f* turbines, *a* is the mean distance from the turbines to the nearest substation and *s* is
+the median distance to the nearest turbine. Only sizes with *n* ≤ 2*a*/*s* − 1 are considered, so that the cable from the chain to the
+substation is at least as long as *s*.
+
+### Size limit in built farms
+
+A tool that minimizes the length needs a limit for the number of turbines per circuit. This test compares four ways of choosing it
+in the 92 layouts of RouteSets that are exactly as built. They have 16 to 175 turbines. The cables and prices are
+those of the case study, with six trench costs. Two runs of 10 s were made for each trench cost and for each limit of two to six
+turbines (2,024 networks). The table gives the extra cost of the minimum-length design over the cheapest network of the farm,
+in percent, for 552 cases. The columns with a cost in €/m are means over the farms.
+
+| Limit of turbines per circuit | Designs | 19 €/m | 38 €/m | 76 €/m | 152 €/m | 304 €/m | 608 €/m | Mean | Largest |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Thickest cable | 1 | 23.2 | 19.6 | 14.7 | 8.6 | 3.6 | 1.2 | 11.8 | 32.2 |
+| Estimated size | 1 | 2.3 | 2.0 | 1.3 | 2.3 | 2.6 | 1.2 | 2.0 | 7.7 |
+| Rule of two designs | 2 | 1.2 | 1.5 | 1.3 | 1.3 | 1.5 | 1.2 | 1.3 | 6.3 |
+| Sequence | 3.8 | 1.2 | 1.5 | 1.3 | 1.3 | 1.5 | 1.0 | 1.3 | 3.6 |
+
+- Thickest cable: six turbines, the most that the thickest cable of the list carries.
+- Estimated size: the value of *n* defined above.
+- Rule of two designs: the cheaper one of the designs with the estimated size and with one turbine less.
+- Sequence: the procedure of Castro Valerio et al. (2026), which starts with six turbines and lowers the limit while the cost
+  decreases. It gives the same network as the rule in 542 cases.
+
+The 66 farms with 60 or more turbines were run first. The condition *n* ≤ 2*a*/*s* − 1 was added after them, and the
+26 smaller farms were run afterwards.
 
 ## Verify the networks
 
@@ -94,13 +176,18 @@ python scripts/verify_solutions.py PATH/TO/FOLDER
 From the published coordinates, the program checks that every network connects all turbines within the capacity and the
 number of circuits allowed, recomputes its length or cost, and checks that no two cables cross and that no cable leaves the
 site border or enters an exclusion zone. As in RouteSets, the border is extended to the substations that lie outside it. The
-program also recomputes the length of the published networks used as reference and checks
-the tables. If a source file is missing, the checks that need it are skipped and reported. The networks of the case study
+program also recomputes the length of the published networks used as reference and checks the tables. If a source file is missing, the checks that need it are skipped and reported. The networks of the case study
 need no download: their positions are in this repository, and their cost, losses and energy not supplied are recomputed in
-every setting.
+every setting. The references, the estimated sizes and the extra costs are recomputed too.
+
+The lower bounds are not recomputed. The program compares them with the networks. In the case study, it also checks the condition
+on the dual prices for the circuits of all networks and for all groups of one or two turbines. The other groups are not enumerated.
 
 In one farm, He Dreiht, RouteSets offers links that leave the stated border over a stretch of up to 356 m, at most 5 m away from
 it. The published networks use them, and so do the networks of this repository.
+
+In CECEP Yangjiang Nanpeng Island, two links of the OptiWindNet mesh turn around the same border vertex and cross there, but the mesh
+does not list them as a crossing. This pair was added by hand in the test of the size limit.
 
 ## Files
 
@@ -115,17 +202,26 @@ it. The published networks use them, and so do the networks of this repository.
 - `data/collection_systems.csv`, `data/collection_systems_runs.csv`: the same for the second benchmark.
 - `data/three_cables.csv`, `data/three_cables_runs.csv`: the same for the third one, with costs in euros. In the derived
   farms, `cost` is the best value over all experiments, and the runs are three runs of 10 s.
-- `solutions/h2_magallanes.jsonl`: one network per setting of the case study, the best of its runs.
+- `solutions/h2_magallanes.jsonl`: one network per setting of the case study, the best of its runs of 180 s.
+- `solutions/h2_magallanes_runs.jsonl`: the 312 networks of the case study, one per run.
 - `data/h2_magallanes_layout.json`: positions of the turbines and substations of the case study and the property boundary of
   the farm, in metres (UTM zone 19S).
-- `data/h2_magallanes_settings.csv`: one row per setting, with its parameters and, for 1 to 6 turbines carried, the
-  cross-section, the price per metre and, where the setting includes them, the losses and the energy not supplied per metre
-  and year. In the setting `length` the price is 1 per metre.
+- `data/h2_magallanes_settings.csv`: one row per setting, with its parameters, the value of its best run, its reference, its
+  lower bound and its estimated size. For 1 to 6 turbines carried, it gives the cross-section, the price per metre and, where
+  the setting includes them, the losses and the energy not supplied per metre and year. The settings that end in `_max7` also have
+  a cross-section and a price for 7 turbines. In the settings of minimum length the price is 1 per metre.
+- `data/h2_magallanes_dual_prices.csv`: one row per turbine, with its dual price in the lower bound of each setting.
 - `data/h2_magallanes.csv`: one row per setting, with its best network: run, length, circuits by number of turbines
   (`turbines:circuits`), cable outside the property boundary, and the cost, losses and energy not supplied of that network in
-  every setting.
-- `data/h2_magallanes_runs.csv`: one row per run, with the value it minimizes (`value`, in euros, or in metres in the setting
-  `length`), its length, its circuits and the time of its last improvement in seconds.
+  every setting. A cost is empty when the network has circuits that no cable of the setting can carry.
+- `data/h2_magallanes_runs.csv`: one row per run, with its duration (`seconds`), the value it minimizes (`value`, in euros, or in
+  metres in the settings of minimum length), its length, its circuits, the time of its last improvement in seconds and the
+  cost of its network in every setting.
+- `data/built_farms.csv`: one row per built farm and trench cost, with the two distances, the estimated size, the reference, its
+  lower bound and the extra cost of the minimum-length design with at most 2 to 6 turbines per circuit.
+- `data/built_farms_runs.csv`: one row per run in the built farms, with its length, its circuits and its cost with each trench
+  cost. The settings are those of the case study.
+- `solutions/built_farms_runs.jsonl`: the 2,024 networks of the test in built farms, one per run.
 - `data/sources.csv`: origin, license, size and SHA-256 of the source files.
 - `PUBLIC_EXPORT_MANIFEST.json`: size and SHA-256 of the other files of this repository.
 
@@ -147,7 +243,7 @@ for the substation. The turbines follow the order of the source file. In the der
 translated and scaled so that the substation is the origin and the turbines span 10 km in the longer direction. The cables
 carry 5, 7 and 12 turbines and cost 430, 480 and 610 euros per metre, and the number of circuits is at most ⌈*T*/12⌉ + 1.
 
-`h2_magallanes.jsonl` uses the encoding of RouteSets without border vertices (*B* = 0). Its layout is
+The files of the case study use the encoding of RouteSets without border vertices (*B* = 0). Its layout is
 `data/h2_magallanes_layout.json`: the rows are the turbines, in the order of that file, followed by the substations, so that
 substation -7 is the first one listed.
 
@@ -170,6 +266,9 @@ substation -7 is the first one listed.
   routing problem. *Journal of the Brazilian Computer Society*, 32(1), 2111–2130.
   <https://doi.org/10.5753/jbcs.2026.7304>. Values from <https://github.com/LAGOS2025/SupplementaryMaterial>.
 - Instances with three cable types: <https://github.com/mdeapedro/tr-wfcrp>.
+- Castro Valerio, B., Gebraad, P. M. O., Cheah-Mane, M., Lacerda, V. A., & Gomis-Bellmunt, O. (2026). A multi-stage methodology for
+  wind park inter-array cabling: graph preparation, routing, and sizing. *Wind Energy Science*, 11(10), 3887–3917.
+  <https://doi.org/10.5194/wes-11-3887-2026>
 - TEC H2 MAG SpA (2025). *Estudio de impacto ambiental: Proyecto de Producción de Hidrógeno y Amoniaco Verde – H2 Magallanes*,
   annex 1-E. Servicio de Evaluación Ambiental de Chile, file 2165025085. The positions of the case study were taken from its
   digital map of the works and projected to UTM zone 19S.
