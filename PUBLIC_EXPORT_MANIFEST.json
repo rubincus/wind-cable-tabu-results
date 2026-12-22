@@ -17,8 +17,8 @@
   },
   {
    "path": "README.md",
-   "size": 8987,
-   "sha256": "79dd87689501bdacd3d84fb1ebe7c0ac4e092a89a5c586bdcb6d4bf07c7fb3dd"
+   "size": 13165,
+   "sha256": "bc79b58467e2295f2d7f507dec18c3bb468203bcc9682e1796ce20730f1a5eff"
   },
   {
    "path": "data/collection_systems.csv",
@@ -29,6 +29,26 @@
    "path": "data/collection_systems_runs.csv",
    "size": 19581,
    "sha256": "6be75976508d40f918b15f707275a662c990f95c74a4f92608c1923cace4dc2b"
+  },
+  {
+   "path": "data/h2_magallanes.csv",
+   "size": 5256,
+   "sha256": "db61ebac188d2df6ed9674bed91e153b6812a35040387fcb08a9457e5d264100"
+  },
+  {
+   "path": "data/h2_magallanes_layout.json",
+   "size": 54999,
+   "sha256": "a28f44024a33198caf356ec56329af3f8321bbca353be71a2bb7e800b84f406a"
+  },
+  {
+   "path": "data/h2_magallanes_runs.csv",
+   "size": 5492,
+   "sha256": "afc5b598a229deaca75f3f8d40d2e86e38974bf81034271c2ff86b107c020d89"
+  },
+  {
+   "path": "data/h2_magallanes_settings.csv",
+   "size": 3671,
+   "sha256": "54576104f41be0b51254894aacb4986878985f62c184847ecf9360ba575cf954"
   },
   {
    "path": "data/routesets.csv",
@@ -57,13 +77,18 @@
   },
   {
    "path": "scripts/verify_solutions.py",
-   "size": 28432,
-   "sha256": "aec9c1461bde7251293ce0b0eba5c06fcede2f8e3a79f6f9c813b6eed3391db4"
+   "size": 33254,
+   "sha256": "98e84450ddca78e51c06b8d42102586be9565f4b6257308ccd88edc4c9886de8"
   },
   {
    "path": "solutions/collection_systems.jsonl",
    "size": 69868,
    "sha256": "ed1f3a731de43cfed6b4807efe8301d6f6e582f2cf12730b4b5c7118bb9646b8"
+  },
+  {
+   "path": "solutions/h2_magallanes.jsonl",
+   "size": 27142,
+   "sha256": "de3064e0e75ff0e91e15aeede120435538254dd8303cf1499c17153204d8a6a5"
   },
   {
    "path": "solutions/routesets.jsonl",

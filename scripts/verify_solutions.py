@@ -6,14 +6,16 @@ FOLDER holds the source files listed in data/sources.csv, in any subfolder; the 
 Checks that need a missing file are skipped and reported. For every network, the script
 1. follows the cables from every turbine to a substation and checks that there is no cycle, that no circuit has more
    turbines than the capacity and that the number of circuits is within the limit;
-2. recomputes the length (or the cost, with three cable types) from the coordinates;
+2. recomputes the length (or the cost, with several cable types) from the coordinates; in the case study, the cost, the
+   losses and the energy not supplied in every setting, from the prices per metre in data/h2_magallanes_settings.csv;
 3. checks that no two cables cross, neither between vertices nor at a vertex or along a stretch that they share;
 4. checks that no cable leaves the site border or enters an exclusion zone. As in RouteSets, the border is extended to the
    substations that lie outside it. In one farm (He Dreiht) RouteSets offers links that leave the border, and its published
    networks use them: such links are accepted only if a published network of the same layout uses them;
 5. recomputes the length of the published network used as reference, and checks that RouteSets holds no shorter one;
 6. checks that the tables in data/ agree with the networks and with the values of the runs.
-It exits with status 1 if any check fails.
+The case study needs no source file: its positions are in data/h2_magallanes_layout.json, and the cable that lies outside its
+property boundary is measured and compared with the stated value. It exits with status 1 if any check fails.
 """
 import argparse
 import ast
@@ -410,6 +412,54 @@ def check_cables(job):
         return rec["instance"], ["%s: %s" % (type(e).__name__, e)], {}
 
 
+class CaseLayout:
+    """layout of the case study, read from data/h2_magallanes_layout.json: the turbines and then the substations, without
+    border vertices; the boundary is only used to measure the cable that lies outside it"""
+
+    def __init__(self, path):
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+        self.name = d["name"]
+        self.points = [(p["x"], p["y"]) for p in d["turbines"]] + [(p["x"], p["y"]) for p in d["substations"]]
+        self.T, self.R, self.B = len(d["turbines"]), len(d["substations"]), 0
+        self.zones, self.allowed = [], [[tuple(p) for p in d["boundary"]]]
+        xs, ys = zip(*self.points)
+        self.width = max(max(xs) - min(xs), max(ys) - min(ys))
+
+
+def check_case(job):
+    """errors and figures of one network of the case study: tree, capacity, circuits, crossings, length, cable outside the
+    boundary, and its cost, losses and energy not supplied in every setting, from the prices per metre of each setting"""
+    rec, row, settings, lay = job
+    err = []
+    try:
+        net = Network(lay, rec["edges"], rec["clone2prime"])
+        load = net.loads()
+        if max(load.values()) > rec["capacity"]:
+            err.append("a circuit exceeds the capacity")
+        sizes = collections.Counter(load[u] for u, v in net.next.items() if v < 0)
+        if net.circuits() != int(row["circuits"]) or ";".join("%d:%d" % kv for kv in sorted(sizes.items())) != row["circuits_by_size"]:
+            err.append("the circuits differ from the stated ones")
+        if abs(net.length() / rec["length"] - 1) > 1e-9 or float(row["length_m"]) != rec["length"]:
+            err.append("the length differs from the stated one")
+        strict, shared, over = crossings(net)
+        if strict or shared:
+            err.append("%d crossings" % (strict + shared))
+        out = math.fsum(out_of_bounds(net)[0].values())
+        if abs(out - float(row["cable_outside_boundary_m"])) > 1e-6 * max(1.0, out):
+            err.append("the cable outside the boundary differs from the stated one")
+        for name, s in settings.items():
+            for col, per in (("cost_eur_", "price_eur_per_m_"), ("losses_mwh_year_", "losses_mwh_per_m_year_"),
+                             ("not_supplied_mwh_year_", "not_supplied_mwh_per_m_year_")):
+                if col + name in row:
+                    v = math.fsum(float(s[per + str(load[u])]) * math.dist(net.xy[u], net.xy[w]) for u, w in net.next.items())
+                    if abs(v / float(row[col + name]) - 1) > 1e-9:
+                        err.append("%s%s differs from the stated value" % (col, name))
+        return rec["instance"], err, dict(circuits=net.circuits(), over=over, bends=len(rec["clone2prime"]), outside=out)
+    except (ValueError, KeyError, IndexError, TypeError, ZeroDivisionError) as e:
+        return rec["instance"], ["%s: %s" % (type(e).__name__, e)], {}
+
+
 # ---------------------------------------------------------------------------------------------- main program
 def table(name):
     with open(os.path.join(ROOT, "data", name), encoding="utf-8", newline="") as f:
@@ -540,6 +590,25 @@ def main():
                 skipped.append(ROUTESETS)
             got = list(pool.map(check_cables, jobs))
             print("Three cable types, networks:", report("Three cables", got))
+            # --- H2 Magallanes case study: its positions are in this repository
+            lay = CaseLayout(os.path.join(ROOT, "data", "h2_magallanes_layout.json"))
+            settings = {r["setting"]: r for r in table("h2_magallanes_settings.csv")}
+            rows, nets = table("h2_magallanes.csv"), networks("h2_magallanes.jsonl")
+            runs = collections.defaultdict(list)
+            for r in table("h2_magallanes_runs.csv"):
+                runs[r["setting"]].append(float(r["value"]))
+            got = [check_case((n, r, settings, lay)) for r, n in zip(rows, nets)]
+            print("H2 Magallanes case study, networks:", report("H2 Magallanes", got))
+            print("   %d settings, %d runs; bends: %d; cable outside the property boundary: %.0f to %.0f m" % (
+                len(rows), sum(len(v) for v in runs.values()), sum(g["bends"] for _, _, g in got if g),
+                min(g["outside"] for _, _, g in got if g), max(g["outside"] for _, _, g in got if g)))
+            for r, n in zip(rows, nets):
+                s = r["setting"]
+                value = n["length"] if s == "length" else float(r["cost_eur_" + s])
+                if (n["setting"], n["instance"]) != (s, "h2_magallanes_" + s) or s not in settings or not runs[s] or abs(min(runs[s]) / value - 1) > 1e-9:
+                    fail.append("H2 Magallanes, %s: the tables do not agree with the network" % s)
+            if len(rows) != len(nets) or set(settings) != {r["setting"] for r in rows}:
+                fail.append("H2 Magallanes: the tables do not list the same settings")
     for f in fail[:40]:
         print("ERROR", f)
     if skipped:

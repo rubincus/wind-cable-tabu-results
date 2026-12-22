@@ -1,7 +1,7 @@
 # Wind farm cable routing with detours: networks and verification
 
-This repository holds the best networks found for three public benchmarks of the wind farm cable routing problem, the
-value of every run and a verification program. The networks come from a tabu search over the partition of the turbines
+This repository holds the best networks found for three public benchmarks of the wind farm cable routing problem and for a
+planned farm of 616 turbines, the value of every run and a verification program. The networks come from a tabu search over the partition of the turbines
 into circuits. Every network can be checked against the published coordinates with the program included here, which uses
 only the Python standard library.
 
@@ -54,6 +54,34 @@ and 120 turbines. The costs of 24 of them and that of `n50_s01_t01_w01` are prov
 HiGHS, within a relative gap of 10⁻⁶ and for the links of the OptiWindNet mesh, a Delaunay triangulation and its diagonals. The
 other test farms have a lower bound.
 
+### H2 Magallanes, a planned farm with buried cables
+
+The collection network of H2 Magallanes, a green-hydrogen project under environmental assessment in southern Chile:
+616 turbines of 8 MW and 7 electrolysis centers, each with a substation. The cables are buried 33 kV copper cables
+that carry up to six turbines. Each setting gives the price of one metre of cable, with its trench, for each number of
+turbines carried; the search minimizes the sum of these prices over the network, crossings are avoided with detours, and the
+number of circuits is free. 90 runs of 180 s were made on one processor thread each: ten per setting, and five in
+each variant of the losses.
+
+| Setting | Objective | Best network | Cable (km) | Circuits |
+|---|---|---:|---:|---:|
+| `trench_76` | investment; trench of 76 €/m | 292.10 M€ | 857.5 | 155 |
+| `trench_152` | investment; trench of 152 €/m | 356.26 M€ | 789.9 | 138 |
+| `trench_304` | investment; trench of 304 €/m | 471.28 M€ | 727.6 | 122 |
+| `length` | minimum length; the cables are then sized with the prices of trench_152 | 674.85 km | 674.8 | 107 |
+| `losses` | investment and losses; trench of 152 €/m, capacity factor 0.50, energy at 40 €/MWh | 403.82 M€ | 763.3 | 132 |
+| `losses_cf40` | as losses, with a capacity factor of 0.40 | 391.89 M€ | 769.2 | 131 |
+| `losses_cf60` | as losses, with a capacity factor of 0.60 | 417.12 M€ | 753.4 | 129 |
+| `losses_value20` | as losses, with energy at 20 €/MWh | 380.08 M€ | 775.1 | 134 |
+| `losses_value60` | as losses, with energy at 60 €/MWh | 426.90 M€ | 752.0 | 128 |
+| `failures_130h` | as losses, plus the energy not supplied: 0.02 failures per km and year, 130 h to restore | 415.22 M€ | 767.5 | 133 |
+| `failures_30d` | as failures_130h, with 30 days to restore | 467.72 M€ | 763.5 | 130 |
+
+The value of the best network is its cost in its own setting: the investment plus, where the setting includes them, the
+present values over 25 years at 8% of the losses and of the energy not supplied while a cable is repaired. In the setting
+`length` it is the length. `data/h2_magallanes.csv` also gives the cost, the losses and the energy not supplied of every
+best network in the other settings.
+
 ## Verify the networks
 
 Python 3.8 or later is required. Download the source files listed in `data/sources.csv` into one folder; the `.sqlite.xz`
@@ -67,7 +95,9 @@ From the published coordinates, the program checks that every network connects a
 number of circuits allowed, recomputes its length or cost, and checks that no two cables cross and that no cable leaves the
 site border or enters an exclusion zone. As in RouteSets, the border is extended to the substations that lie outside it. The
 program also recomputes the length of the published networks used as reference and checks
-the tables. If a source file is missing, the checks that need it are skipped and reported.
+the tables. If a source file is missing, the checks that need it are skipped and reported. The networks of the case study
+need no download: their positions are in this repository, and their cost, losses and energy not supplied are recomputed in
+every setting.
 
 In one farm, He Dreiht, RouteSets offers links that leave the stated border over a stretch of up to 356 m, at most 5 m away from
 it. The published networks use them, and so do the networks of this repository.
@@ -85,6 +115,17 @@ it. The published networks use them, and so do the networks of this repository.
 - `data/collection_systems.csv`, `data/collection_systems_runs.csv`: the same for the second benchmark.
 - `data/three_cables.csv`, `data/three_cables_runs.csv`: the same for the third one, with costs in euros. In the derived
   farms, `cost` is the best value over all experiments, and the runs are three runs of 10 s.
+- `solutions/h2_magallanes.jsonl`: one network per setting of the case study, the best of its runs.
+- `data/h2_magallanes_layout.json`: positions of the turbines and substations of the case study and the property boundary of
+  the farm, in metres (UTM zone 19S).
+- `data/h2_magallanes_settings.csv`: one row per setting, with its parameters and, for 1 to 6 turbines carried, the
+  cross-section, the price per metre and, where the setting includes them, the losses and the energy not supplied per metre
+  and year. In the setting `length` the price is 1 per metre.
+- `data/h2_magallanes.csv`: one row per setting, with its best network: run, length, circuits by number of turbines
+  (`turbines:circuits`), cable outside the property boundary, and the cost, losses and energy not supplied of that network in
+  every setting.
+- `data/h2_magallanes_runs.csv`: one row per run, with the value it minimizes (`value`, in euros, or in metres in the setting
+  `length`), its length, its circuits and the time of its last improvement in seconds.
 - `data/sources.csv`: origin, license, size and SHA-256 of the source files.
 - `PUBLIC_EXPORT_MANIFEST.json`: size and SHA-256 of the other files of this repository.
 
@@ -106,6 +147,10 @@ for the substation. The turbines follow the order of the source file. In the der
 translated and scaled so that the substation is the origin and the turbines span 10 km in the longer direction. The cables
 carry 5, 7 and 12 turbines and cost 430, 480 and 610 euros per metre, and the number of circuits is at most ⌈*T*/12⌉ + 1.
 
+`h2_magallanes.jsonl` uses the encoding of RouteSets without border vertices (*B* = 0). Its layout is
+`data/h2_magallanes_layout.json`: the rows are the turbines, in the order of that file, followed by the substations, so that
+substation -7 is the first one listed.
+
 ## Sources
 
 - Souza de Alencar, M. (2026). *OptiWindNet RouteSets*, release 26.10-v4 [dataset]. Zenodo.
@@ -125,8 +170,12 @@ carry 5, 7 and 12 turbines and cost 430, 480 and 610 euros per metre, and the nu
   routing problem. *Journal of the Brazilian Computer Society*, 32(1), 2111–2130.
   <https://doi.org/10.5753/jbcs.2026.7304>. Values from <https://github.com/LAGOS2025/SupplementaryMaterial>.
 - Instances with three cable types: <https://github.com/mdeapedro/tr-wfcrp>.
+- TEC H2 MAG SpA (2025). *Estudio de impacto ambiental: Proyecto de Producción de Hidrógeno y Amoniaco Verde – H2 Magallanes*,
+  annex 1-E. Servicio de Evaluación Ambiental de Chile, file 2165025085. The positions of the case study were taken from its
+  digital map of the works and projected to UTM zone 19S.
 
-The source files are not redistributed here; they remain under the terms of their authors.
+The source files are not redistributed here; they remain under the terms of their authors. The positions of the case study are
+the exception: they are included, with their source, in `data/h2_magallanes_layout.json`.
 
 ## License
 
