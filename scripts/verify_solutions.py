@@ -18,8 +18,9 @@ The case study needs no source file: its positions are in data/h2_magallanes_lay
 property boundary is measured and compared with the stated value. No cable may leave the boundary in the networks of
 solutions/h2_magallanes_boundary.jsonl, and those of the designs must keep the connections of the design. In the case study and in the test of the size limit in built
 farms, it also recomputes the reference of each list of prices (the cheapest of all networks), the lowest-price size, the estimate
-with distances and the extra cost of designing for minimum length. The lower bounds are not recomputed. They are compared with the
-networks, and those of the case study are also checked against their dual prices, for some groups of turbines (see check_bound).
+with distances and the extra cost of designing for minimum length. The lower bounds of the case study and of the built farms are
+proved from their dual prices with check_lower_bounds.py. Those of the instances with three cable types come from an
+integer model, and they are only compared with the networks.
 The values in data/experiments are not checked, because their networks are not in this repository.
 It exits with status 1 if any check fails.
 """
@@ -39,6 +40,8 @@ import struct
 import sys
 import tempfile
 from concurrent.futures import ProcessPoolExecutor
+
+from check_lower_bounds import case_bounds, check_bound
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROUTESETS = "optiwindnet-routesets-r26.10-v4.sqlite"
@@ -141,19 +144,6 @@ class Network:
 
     def circuits(self):
         return sum(v < 0 for v in self.next.values())
-
-    def groups(self, load):
-        """the circuits, as (turbines, {turbines carried: meters of cable})"""
-        out = {}
-        for n in self.next:
-            last = n
-            while self.next[last] >= 0:
-                last = self.next[last]
-            turbines, meters = out.setdefault(last, ([], collections.defaultdict(float)))
-            if n < self.layout.T:
-                turbines.append(n)
-            meters[load[n]] += math.dist(self.xy[n], self.xy[self.next[n]])
-        return [(a, dict(b)) for a, b in out.values()]
 
 
 def cross(p, q, r):
@@ -489,7 +479,7 @@ def check_case(job):
                 v = math.fsum(float(s[per + str(load[u])]) * math.dist(net.xy[u], net.xy[w]) for u, w in net.next.items())
                 if abs(v / float(row[col + name] or "inf") - 1) > 1e-9:
                     err.append("%s%s differs from the stated value" % (col, name))
-        return rec["instance"], err, dict(circuits=net.circuits(), over=over, bends=len(rec["clone2prime"]), outside=out, groups=net.groups(load))
+        return rec["instance"], err, dict(circuits=net.circuits(), over=over, bends=len(rec["clone2prime"]), outside=out)
     except (ValueError, KeyError, IndexError, TypeError, ZeroDivisionError) as e:
         return rec["instance"], ["%s: %s" % (type(e).__name__, e)], {}
 
@@ -554,24 +544,6 @@ def check_setting(row, runs, two):
     if row["estimated_turbines_per_circuit"] and estimated_size(*two, prices_of(row)) != int(row["estimated_turbines_per_circuit"]):
         err.append("%s: the estimated size differs from the stated one" % s)
     return err
-
-
-def check_bound(job):
-    """errors of the lower bound of one setting of the case study, from its dual prices, one per turbine. The bound is valid if
-    every group of turbines costs at least the sum of its dual prices, minus a margin for each of its turbines. The margin is
-    (sum of the dual prices - bound) / number of turbines. The condition is checked for the circuits of all networks and for all
-    groups of one or two turbines; the other groups are not enumerated here"""
-    row, dual, circuits, turbines, substations = job
-    p, bound = prices_of(row), float(row["lower_bound"])
-    margin = (math.fsum(dual) - bound) / len(dual)
-    low = min((math.fsum(p[f - 1] * m for f, m in meters.items()) - math.fsum(dual[i] for i in group)) / len(group)
-              for group, meters in circuits if len(group) <= len(p))
-    feeder = [min(math.dist(t, s) for s in substations) for t in turbines]
-    low = min(low, min(p[0] * a - d for a, d in zip(feeder, dual)))
-    for i, (t, a, d) in enumerate(zip(turbines, feeder, dual)):
-        low = min(low, min(((p[1] * min(a, feeder[j]) + p[0] * math.dist(t, turbines[j]) - d - dual[j]) / 2 for j in range(i)), default=low))
-    bad = low < -margin - 1e-6 * p[0]
-    return row["setting"], ["a group of turbines costs less than its dual prices allow"] if bad else [], low + margin
 
 
 def check_farm(job):
@@ -767,7 +739,6 @@ def main():
                 fail.append("H2 Magallanes: the tables do not list the same runs")
             got = list(pool.map(check_case, [(n, r, settings, lay) for r, n in zip(every, drawn)]))
             print("H2 Magallanes case study, all runs:", report("H2 Magallanes, runs", got))
-            circuits = [c for _, _, g in got for c in g.get("groups", [])]
             got = [check_case((n, r, settings, lay)) for r, n in zip(rows, nets)]
             print("H2 Magallanes case study, networks:", report("H2 Magallanes", got))
             print("   %d settings, %d runs; bends: %d; cable outside the property boundary: %.0f to %.0f m" % (
@@ -801,11 +772,10 @@ def main():
             two = distances(lay.points[:lay.T], lay.points[lay.T:])
             for r in settings.values():
                 fail.extend("H2 Magallanes, " + e for e in check_setting(r, every, two))
-            dual, bounds = table("h2_magallanes_dual_prices.csv"), [r for r in settings.values() if r["lower_bound"]]
-            if len(dual) != lay.T or set(dual[0]) != {"turbine"} | {r["setting"] for r in bounds}:
+            if set(table("h2_magallanes_dual_prices.csv")[0]) != {"turbine"} | {s for s, r in settings.items() if r["lower_bound"]}:
                 fail.append("H2 Magallanes: the dual prices do not belong to the lower bounds")
-            got = list(pool.map(check_bound, [(r, [float(d[r["setting"]]) for d in dual], circuits, lay.points[:lay.T], lay.points[lay.T:]) for r in bounds]))
-            print("H2 Magallanes case study, lower bounds with their dual prices:", report("H2 Magallanes, lower bound", got))
+            else:
+                print("H2 Magallanes case study, lower bounds:", report("H2 Magallanes, lower bound", list(pool.map(check_bound, case_bounds()))))
             # --- size limit in built farms: the positions are those of RouteSets
             rows, every, drawn = table("built_farms.csv"), table("built_farms_runs.csv"), networks("built_farms_runs.jsonl")
             lists = {s: prices_of(r) for s, r in settings.items() if buried_list(s)}
@@ -829,12 +799,21 @@ def main():
                     farms[r["instance"]][2].append(g.get("meters", {}))
                 if len(every) != len(drawn):
                     fail.append("Built farms: the tables do not list the same runs")
-                jobs = []
+                jobs, bounds, dual = [], [], collections.defaultdict(list)
+                for d in table("built_farms_dual_prices.csv"):
+                    dual[d["instance"]].append(d)
                 for k, (a, b, c) in farms.items():
                     lay = src.layout(a[0]["layout"])
-                    jobs.append((k, a, b, c, (lay.points[:lay.T], lay.points[-lay.R:]), lists))
+                    two = lay.points[:lay.T], lay.points[-lay.R:]
+                    jobs.append((k, a, b, c, two, lists))
+                    if [d["turbine"] for d in dual[k]] != [str(i) for i in range(lay.T)]:
+                        fail.append("Built farms, %s: there is not one row of dual prices per turbine" % k)
+                        continue
+                    bounds += [("%s, %s" % (k, r["price_list"]), float(r["lower_bound_eur"]), lists[r["price_list"]],
+                                [float(d[r["price_list"]]) for d in dual[k]], *two) for r in a if r["lower_bound_eur"]]
                 got = list(pool.map(check_farm, jobs))
                 print("Built farms, tables:", report("Built farms", got))
+                print("Built farms, lower bounds:", report("Built farms, lower bound", list(pool.map(check_bound, bounds, chunksize=8))))
                 for kind, title in (("trench", "with buried cables"), ("submarine", "with submarine cables"), ("further", "with the 24 further price lists")):
                     x = [e for _, _, g in got for c, e in g if c == kind]
                     if x:

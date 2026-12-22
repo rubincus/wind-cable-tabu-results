@@ -17,13 +17,18 @@
   },
   {
    "path": "README.md",
-   "size": 30219,
-   "sha256": "5ad9f20fc930448757bc573cd1d236722f811af91ae1874461fe306e45aed9ef"
+   "size": 30990,
+   "sha256": "c80f01bc833eca133261039a0be7123b6b4bc62b7dada71e521d1d91130a4782"
   },
   {
    "path": "data/built_farms.csv",
    "size": 767660,
    "sha256": "0bafd8f9c50135f630e9cbb00abe63d3a630827fcd88f5e894fc4805be10a2c3"
+  },
+  {
+   "path": "data/built_farms_dual_prices.csv",
+   "size": 636757,
+   "sha256": "7a0666cf2eadee27cca8b43a0233e12b85d36e8969e64f5467064e26685875e4"
   },
   {
    "path": "data/built_farms_runs.csv",
@@ -136,9 +141,14 @@
    "sha256": "f5cdc2f7df6e5bcec844b7b93a390f0dcf6da436c664aa9cda964bc013fcf607"
   },
   {
+   "path": "scripts/check_lower_bounds.py",
+   "size": 7324,
+   "sha256": "ad6285638c06059ed63e4905ab1c0eb139fc2caf8eced2aa84920741081f13bf"
+  },
+  {
    "path": "scripts/verify_solutions.py",
-   "size": 50212,
-   "sha256": "8c7b8081cc457ef7b6e90427fe4f7ae53a5ffee06d0ce4192bdbe4b4095aa4b4"
+   "size": 48928,
+   "sha256": "d1b52402721b21057cbbc14b4795110315832936950f91148258bd039b6b871f"
   },
   {
    "path": "solutions/built_farms_runs.jsonl",

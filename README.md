@@ -4,7 +4,8 @@ This repository holds networks of cables for wind farms: the best ones found for
 616 turbines proposed in Chile, and those of three tests with the positions of 92 built farms. The tests study a rule that
 reads the number of turbines per circuit from the price list. The repository also holds the value of every run and a verification
 program. The networks come from a tabu search over the partition of the turbines into circuits. Every network can be checked against
-the published coordinates with this program, which uses only the Python standard library.
+the published coordinates with this program, which uses only the Python standard library. The program also proves the lower bounds of
+the case study and of the tests in built farms.
 
 The source code of the search is not included. It is available from the corresponding author on reasonable request.
 
@@ -252,8 +253,15 @@ program also recomputes the length of the published networks used as reference a
 need no download: their positions are in this repository, and their cost, losses and energy not supplied are recomputed in
 every setting. The references, the lowest-price sizes, the estimated sizes and the extra costs are recomputed too.
 
-The lower bounds are not recomputed. The program compares them with the networks. In the case study, it also checks the condition
-on the dual prices for the circuits of all networks and for all groups of one or two turbines. The other groups are not enumerated.
+The program also proves the lower bounds of the case study and of the built farms, from their dual prices. For each bound, it searches
+all groups of turbines that fit in a circuit. The bound is proved when no group costs less than the condition on the dual prices allows.
+The bounds of the instances with three cable types come from the integer model, and they are only compared with the networks.
+
+The 41 bounds of the case study can also be proved alone. This needs no download and takes a few seconds:
+
+```sh
+python scripts/check_lower_bounds.py
+```
 
 In one farm, He Dreiht, RouteSets offers links that leave the stated border over a stretch of up to 356 m, at most 5 m away from
 it. The published networks use them, and so do the networks of this repository.
@@ -298,12 +306,16 @@ does not list them as a crossing. This pair was added by hand in the tests of th
   distances, the reference and the extra cost of the minimum-length design for each limit of turbines per circuit. The lists
   `trench_*` are those of the case study, and the lists `submarine_*` are those of the previous file. The lower bound of the reference is
   given for the lists `trench_19` to `trench_608` and for `submarine_15mw`.
+- `data/built_farms_dual_prices.csv`: one row per built farm and turbine, with its dual price in euros in each of these lower bounds.
+  `turbine` is the row of the turbine in the layout, from 0.
 - `data/built_farms_runs.csv`: one row per run in the built farms, with its length, its circuits and its cost with each list of prices. The
   column `setting` is the list whose cost is minimized, or the limit of turbines per circuit when the length is minimized. A cost is
   empty when a circuit has more turbines than the cables of the list can carry.
 - `solutions/built_farms_runs.jsonl`: the 8,094 networks of the tests in built farms, one per run.
 - `data/experiments/`: values of the other experiments, described above.
 - `data/sources.csv`: origin, license, size and SHA-256 of the source files.
+- `scripts/verify_solutions.py`: the verification program.
+- `scripts/check_lower_bounds.py`: the program that proves the lower bounds of the case study. The verification program also uses it.
 - `PUBLIC_EXPORT_MANIFEST.json`: size and SHA-256 of the other files of this repository.
 
 ### Format of the networks
