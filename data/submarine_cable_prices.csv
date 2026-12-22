@@ -1,0 +1,5 @@
+price_list,turbine_mw,trench_eur_per_m,max_turbines,lowest_price_turbines_per_circuit,section_mm2_1,section_mm2_2,section_mm2_3,section_mm2_4,section_mm2_5,section_mm2_6,section_mm2_7,section_mm2_8,section_mm2_9,section_mm2_10,section_mm2_11,price_eur_per_m_1,price_eur_per_m_2,price_eur_per_m_3,price_eur_per_m_4,price_eur_per_m_5,price_eur_per_m_6,price_eur_per_m_7,price_eur_per_m_8,price_eur_per_m_9,price_eur_per_m_10,price_eur_per_m_11
+submarine_8mw,8,304.0,11,10,95,95,95,95,150,185,300,400,500,630,800,448.924,448.924,448.924,448.924,475.423,492.286,547.693,595.873,644.053,706.687,788.593
+submarine_10mw,10,304.0,9,8,95,95,95,150,240,300,500,630,1000,,,448.924,448.924,448.924,475.423,518.785,547.693,644.053,706.687,884.953,,
+submarine_12mw,12,304.0,7,6,95,95,120,185,300,500,800,,,,,448.924,448.924,460.969,492.286,547.693,644.053,788.593,,,,
+submarine_15mw,15,304.0,6,4,95,95,185,300,630,1000,,,,,,448.924,448.924,492.286,547.693,706.687,884.953,,,,,

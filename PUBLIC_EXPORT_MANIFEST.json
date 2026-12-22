@@ -17,18 +17,18 @@
   },
   {
    "path": "README.md",
-   "size": 23346,
-   "sha256": "694c0832a965a7f3cb9c944fd572bf7407dee606784316db313e3fa96aa16466"
+   "size": 27362,
+   "sha256": "68e24a195f658b38d5ae0705713d84e77b7e465d70a1f546dfe25e0888997fda"
   },
   {
    "path": "data/built_farms.csv",
-   "size": 120437,
-   "sha256": "3ddc13e705456d499c304b8ac6f87d4da3e1c2bef270559777692a495b538e1e"
+   "size": 215930,
+   "sha256": "29b03916678dda2c82d31f44300f38366c1a1a38ae08db00274f869ed7c7223d"
   },
   {
    "path": "data/built_farms_runs.csv",
-   "size": 337277,
-   "sha256": "a49844f9039b1972c7521074ba4e2df25afbbd5304c8f76ebb16fce78e52a2e7"
+   "size": 683383,
+   "sha256": "edc34a863c55422d92845b653ef1d43bd8955120d21423b72a03f68a86465d5c"
   },
   {
    "path": "data/collection_systems.csv",
@@ -39,6 +39,41 @@
    "path": "data/collection_systems_runs.csv",
    "size": 19581,
    "sha256": "6be75976508d40f918b15f707275a662c990f95c74a4f92608c1923cace4dc2b"
+  },
+  {
+   "path": "data/experiments/components.csv",
+   "size": 319069,
+   "sha256": "eb5c97cbf31d0cd3c4b58083ccc5faab511269e747753108ae869c23395333f0"
+  },
+  {
+   "path": "data/experiments/constructive.csv",
+   "size": 293380,
+   "sha256": "b6773ba460183ec7ee0f01a5ce9b41812041cfe11795401bdeb9d551b57326f7"
+  },
+  {
+   "path": "data/experiments/detours.csv",
+   "size": 1003391,
+   "sha256": "25de7985877acfe846331edd5b7fdbdfddece0fb9be857d1336f9835578de569"
+  },
+  {
+   "path": "data/experiments/ties.csv",
+   "size": 1915,
+   "sha256": "8bfb73b07c584d16c89364d34564aaca6eec8475b01cee91385b13aeaff92458"
+  },
+  {
+   "path": "data/experiments/time.csv",
+   "size": 495872,
+   "sha256": "a9d4ba9a59a7fa4c6191964a99229a6848b6d7492e5fc49b31654332c213e55d"
+  },
+  {
+   "path": "data/experiments/tree_prices.csv",
+   "size": 26555,
+   "sha256": "49f2e99ca35a8670ebc8fdedc83da9510a0589c41c8cd3a990ca7d3a40766e98"
+  },
+  {
+   "path": "data/experiments/tree_types.csv",
+   "size": 21169,
+   "sha256": "f0c58677115c17360f2e2678d6456e979c637c2f171dbbfbbeb80e0d5e09a30b"
   },
   {
    "path": "data/h2_magallanes.csv",
@@ -53,7 +88,7 @@
   {
    "path": "data/h2_magallanes_layout.json",
    "size": 54999,
-   "sha256": "a28f44024a33198caf356ec56329af3f8321bbca353be71a2bb7e800b84f406a"
+   "sha256": "cc615e35459bc04fbaa19016f8adc2c6ff37b02fc36864214ff6de0d13356fa6"
   },
   {
    "path": "data/h2_magallanes_runs.csv",
@@ -62,8 +97,8 @@
   },
   {
    "path": "data/h2_magallanes_settings.csv",
-   "size": 14805,
-   "sha256": "ce7849120245d62734496af0c7d5bdd96ddc9cc97d66be7ebc8001b1c72e877a"
+   "size": 14920,
+   "sha256": "241442b92d16660372e274e8a291b551c59ee218d0cb6c854e1ca167255ecfc9"
   },
   {
    "path": "data/routesets.csv",
@@ -81,6 +116,11 @@
    "sha256": "c56b0ebd6ed76b248cddda4b83e9e02bd0d65f876eee99f6037b87d9e7ba2584"
   },
   {
+   "path": "data/submarine_cable_prices.csv",
+   "size": 963,
+   "sha256": "9ee69357e6f52fe1aedba70ca31aefd21e02747d046cfe01c9a5224341c2afbe"
+  },
+  {
    "path": "data/three_cables.csv",
    "size": 7309,
    "sha256": "f6dd8c58a312cb011069f48c2475262e7f36cd0acdcd3e2dfcdf3d969735f3e2"
@@ -92,13 +132,13 @@
   },
   {
    "path": "scripts/verify_solutions.py",
-   "size": 44770,
-   "sha256": "7fc13131f9335c4615340be626404ecf3bcc616cd0ec43277f9732a9b729d8c4"
+   "size": 47222,
+   "sha256": "eb6b51bae3eb0054764ce48a4bf0a1da3b287978f8580d01d40ffb9a15d8242e"
   },
   {
    "path": "solutions/built_farms_runs.jsonl",
-   "size": 872744,
-   "sha256": "1edbfd2c4dadd70034e4571e4019c205597c53d079d7b094c03472dd0bd162d6"
+   "size": 1559955,
+   "sha256": "7ce16c1628231e755663033482691e2340c3657936dc68ff6b4eee0987d4449e"
   },
   {
    "path": "solutions/collection_systems.jsonl",
